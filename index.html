@@ -1,16 +1,1807 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300d2ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='8'></circle><line x1='21' y1='21' x2='16.65' y2='16.65'></line></svg>" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>lostandfound</title>
-  </head>
-  <body class="bg-black text-slate-100 antialiased overflow-x-hidden selection:bg-cyan-500 selection:text-black">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>lostandfound — UKH Campus Network</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #070b14;
+      --card: #0a101d;
+      --border: #0e2a47;
+      --border-bright: #00d2ff;
+      --cyan: #00d2ff;
+      --cyan-bright: #00f2fe;
+      --blue: #2563eb;
+      --blue-glow: rgba(0, 210, 255, 0.35);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #f43f5e;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .hidden { display: none !important; }
+
+    /* Desktop Phone Frame & Ambient Glow */
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 0;
+      background: #000;
+    }
+
+    .glow-left, .glow-right {
+      display: none;
+      position: fixed;
+      width: 380px;
+      height: 380px;
+      border-radius: 50%;
+      filter: blur(130px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-left { top: 15%; left: -120px; background: rgba(0, 210, 255, 0.16); }
+    .glow-right { bottom: 10%; right: -120px; background: rgba(37, 99, 235, 0.22); }
+
+    .sidebar {
+      display: none;
+      width: 280px;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 2;
+    }
+
+    .side-card {
+      background: rgba(8, 12, 22, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    }
+
+    .side-card h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .side-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 4px 0;
+      color: #cbd5e1;
+    }
+    .side-row span:first-child { color: #64748b; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: center;
+    }
+    .stat-box {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .stat-box.wide { grid-column: span 2; }
+    .stat-val { font-size: 18px; font-weight: 800; display: block; }
+    .stat-lbl { font-size: 10px; color: var(--muted); }
+
+    /* App Container (Mobile Fullscreen by default, Phone Mockup on Desktop) */
+    .phone-shell {
+      width: 100%;
+      min-height: 100vh;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 2;
+    }
+
+    .dynamic-island { display: none; }
+
+    .phone-screen {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+    }
+
+    @media (min-width: 900px) {
+      .stage.mockup-mode { padding: 24px; gap: 36px; }
+      .stage.mockup-mode .glow-left,
+      .stage.mockup-mode .glow-right { display: block; }
+      .stage.mockup-mode .sidebar { display: flex; }
+      .stage.mockup-mode .phone-shell {
+        width: 400px;
+        height: 830px;
+        min-height: unset;
+        max-height: 94vh;
+        border-radius: 50px;
+        padding: 12px;
+        border: 4px solid #171717;
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.95), 0 0 28px rgba(0, 210, 255, 0.22);
+        overflow: hidden;
+      }
+      .stage.mockup-mode .dynamic-island {
+        display: flex;
+        position: absolute;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 108px;
+        height: 26px;
+        background: #050505;
+        border: 1px solid #1e293b;
+        border-radius: 999px;
+        z-index: 40;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px;
+        pointer-events: none;
+      }
+      .stage.mockup-mode .island-dot {
+        width: 8px; height: 8px; border-radius: 50%; background: #0f172a;
+      }
+      .stage.mockup-mode .island-dot.cyan { background: #083344; border: 1px solid #00d2ff; }
+      .stage.mockup-mode .phone-screen {
+        height: 100%;
+        border-radius: 40px;
+        overflow-y: auto;
+        padding-top: 26px;
+      }
+
+      .stage.wide-mode .phone-shell {
+        max-width: 640px;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+    }
+
+    .phone-screen::-webkit-scrollbar, .no-scroll::-webkit-scrollbar { display: none; }
+    .phone-screen, .no-scroll { scrollbar-width: none; }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #00f2fe, #00d2ff, #2563eb);
+      padding: 2px;
+      box-shadow: 0 0 14px var(--blue-glow);
+    }
+    .brand-logo-inner {
+      width: 100%; height: 100%; background: #000; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 11px; color: var(--cyan);
+    }
+    .brand-name { font-weight: 800; font-size: 15px; letter-spacing: -0.02em; }
+    .brand-name span { color: var(--cyan); text-shadow: 0 0 10px var(--blue-glow); }
+    .brand-sub { font-size: 9px; color: var(--cyan); opacity: 0.9; }
+
+    .nav-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      background: #070b14;
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      position: relative;
+      transition: 0.18s;
+    }
+    .icon-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .badge-dot {
+      position: absolute; top: -3px; right: -3px;
+      min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: 999px; background: var(--cyan); color: #000;
+      font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* Stories */
+    .stories-bar {
+      display: flex;
+      gap: 12px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      border-bottom: 1px solid rgba(14, 42, 71, 0.6);
+    }
+    .story-item {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      cursor: pointer; flex-shrink: 0; width: 64px;
+    }
+    .story-ring {
+      width: 58px; height: 58px; border-radius: 50%; padding: 2.5px;
+      background: linear-gradient(135deg, #00f2fe, #00d2ff, #2563eb);
+      box-shadow: 0 0 12px rgba(0, 210, 255, 0.3);
+    }
+    .story-ring.add { background: linear-gradient(135deg, #1e293b, #00d2ff); }
+    .story-ring img, .story-add-inner {
+      width: 100%; height: 100%; border-radius: 50%; border: 2px solid #000;
+      object-fit: cover; display: flex; align-items: center; justify-content: center;
+      background: #070b14; color: var(--cyan); font-size: 22px; font-weight: 800;
+    }
+    .story-label {
+      font-size: 10px; color: #cbd5e1; text-align: center;
+      max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* Campus Radar Bar */
+    .radar-bar {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(14, 42, 71, 0.6);
+      background: rgba(4, 8, 18, 0.9);
+    }
+    .radar-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: var(--cyan); margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700;
+    }
+    .radar-pills { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; }
+    .radar-pill {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: #070b14;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: 0.18s;
+    }
+    .radar-pill.active {
+      background: linear-gradient(90deg, #00d2ff, #2563eb);
+      color: #000;
+      border-color: transparent;
+      font-weight: 800;
+      box-shadow: 0 0 14px var(--blue-glow);
+    }
+    .pill-count {
+      font-size: 10px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35); color: inherit;
+    }
+
+    /* Main Content Area */
+    .main-content { flex: 1; padding-bottom: 92px; }
+
+    /* Feed Post Card */
+    .post-card {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .post-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+    }
+    .post-author { display: flex; align-items: center; gap: 10px; }
+    .avatar-sm {
+      width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+      border: 1.5px solid var(--cyan);
+    }
+    .author-name { font-size: 13px; font-weight: 700; color: #fff; }
+    .post-loc { font-size: 10px; color: var(--cyan); }
+
+    .type-badge {
+      font-size: 10px; font-weight: 800; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 999px; letter-spacing: 0.05em;
+    }
+    .type-lost { background: rgba(244, 63, 94, 0.18); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .type-found { background: rgba(0, 210, 255, 0.16); color: var(--cyan-bright); border: 1px solid rgba(0, 210, 255, 0.5); }
+    .type-reunited { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.5); }
+
+    /* Media & Card Flip */
+    .media-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #02040a;
+      overflow: hidden;
+      user-select: none;
+    }
+    .media-wrap img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .tag-overlay-btn {
+      position: absolute; top: 10px; right: 10px; z-index: 5;
+      background: rgba(0, 0, 0, 0.8);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 10px; font-weight: 800; cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 12px rgba(0, 210, 255, 0.35);
+    }
+    .heart-burst {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; font-size: 72px; color: var(--cyan-bright);
+      text-shadow: 0 0 28px var(--cyan);
+      opacity: 0; transform: scale(0.4);
+      transition: 0.35s ease;
+    }
+    .heart-burst.pop { opacity: 1; transform: scale(1.15); }
+
+    .laser-tag-back {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at top right, rgba(0, 210, 255, 0.2), #020612 70%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px; text-align: center; gap: 10px;
+    }
+    .barcode-box {
+      background: #ffffff;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 24px rgba(0, 210, 255, 0.35);
+    }
+    .barcode-bars {
+      display: flex; align-items: stretch; height: 48px; gap: 2px;
+    }
+    .barcode-text { color: #000; font-weight: 800; font-size: 12px; margin-top: 6px; letter-spacing: 0.12em; }
+
+    /* Progress Stepper */
+    .stepper {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      padding: 10px 14px 4px;
+    }
+    .step {
+      text-align: center; font-size: 9px; color: #475569; font-weight: 700;
+    }
+    .step-bar {
+      height: 4px; border-radius: 999px; background: #1e293b; margin-bottom: 4px;
+    }
+    .step.done { color: var(--cyan); }
+    .step.done .step-bar {
+      background: linear-gradient(90deg, #00d2ff, #3a86ff);
+      box-shadow: 0 0 8px var(--blue-glow);
+    }
+
+    /* Post Actions & Body */
+    .post-actions {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px;
+    }
+    .act-group { display: flex; gap: 12px; align-items: center; }
+    .act-btn {
+      background: none; border: none; color: #e2e8f0; cursor: pointer;
+      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .act-btn.liked { color: var(--cyan); }
+    .post-body { padding: 2px 14px 14px; font-size: 12px; line-height: 1.45; }
+    .post-title { font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .post-desc { color: #cbd5e1; margin-bottom: 10px; }
+    .post-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: #64748b; margin-bottom: 10px;
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: none;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.18s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .cta-primary {
+      background: linear-gradient(90deg, #00f2fe, #00d2ff, #2563eb);
+      color: #000;
+      box-shadow: 0 0 18px var(--blue-glow);
+    }
+    .cta-outline {
+      background: rgba(0, 210, 255, 0.1);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+    }
+    .cta-success {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+
+    /* Explore Tab */
+    .explore-wrap { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .search-input {
+      width: 100%; padding: 11px 14px; border-radius: 14px;
+      background: #070b14; border: 1px solid var(--border);
+      color: #fff; font-size: 13px; outline: none;
+    }
+    .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 210, 255, 0.25); }
+    .explore-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    }
+    .explore-tile {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; cursor: pointer;
+    }
+    .explore-tile img { width: 100%; height: 110px; object-fit: cover; display: block; }
+    .explore-tile-info { padding: 8px; }
+    .explore-tile-title { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .explore-tile-sub { font-size: 9px; color: var(--cyan); margin-top: 2px; }
+
+    /* Activity Tab */
+    .notif-card {
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .notif-card.unread { background: rgba(0, 210, 255, 0.06); }
+
+    /* Profile Tab */
+    .profile-wrap { padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; }
+    .passport-card {
+      background: linear-gradient(135deg, #050d1e, #02040a);
+      border: 1px solid var(--cyan);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 0 24px rgba(0, 210, 255, 0.18);
+    }
+    .hash-box {
+      background: #000; border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px; margin-top: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: var(--cyan);
+    }
+
+    /* Floating Bottom Glass Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 372px;
+      background: rgba(5, 10, 20, 0.92);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(0, 210, 255, 0.35);
+      border-radius: 28px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 35;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.9), 0 0 20px rgba(0, 210, 255, 0.2);
+    }
+
+    @media (min-width: 900px) {
+      .stage.mockup-mode .bottom-dock {
+        position: sticky;
+        bottom: 10px;
+        left: auto;
+        transform: none;
+        margin: 0 auto 8px;
+        width: calc(100% - 20px);
+      }
+    }
+
+    .dock-btn {
+      background: none; border: none; color: #64748b;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 10px; font-weight: 700; cursor: pointer; padding: 4px 8px;
+      transition: 0.18s;
+    }
+    .dock-btn.active { color: var(--cyan); }
+    .dock-plus {
+      width: 46px; height: 46px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #00f2fe, #00d2ff, #2563eb);
+      color: #000; font-size: 24px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 20px rgba(0, 210, 255, 0.65);
+      margin-top: -18px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      width: 100%; max-width: 400px; max-height: 88vh; overflow-y: auto;
+      background: #060b16; border: 1px solid var(--cyan);
+      border-radius: 24px; padding: 18px;
+      box-shadow: 0 0 40px rgba(0, 210, 255, 0.25);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { font-size: 14px; font-weight: 800; color: #fff; }
+    .close-btn {
+      background: #0f172a; border: 1px solid var(--border); color: #94a3b8;
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-weight: 800;
+    }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border-radius: 12px;
+      background: #000; border: 1px solid var(--border);
+      color: #fff; font-size: 12px; outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--cyan); }
+
+    .chat-bubble {
+      padding: 9px 12px; border-radius: 14px; font-size: 12px; max-width: 82%; margin-bottom: 8px;
+    }
+    .chat-me { background: linear-gradient(90deg, #00d2ff, #2563eb); color: #000; font-weight: 600; margin-left: auto; }
+    .chat-them { background: #0f172a; border: 1px solid var(--border); color: #e2e8f0; }
+
+    .toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      background: #051324; border: 1px solid var(--cyan); color: var(--cyan-bright);
+      padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      z-index: 100; box-shadow: 0 0 24px rgba(0, 210, 255, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <div id="stage" class="stage mockup-mode">
+    <div class="glow-left"></div>
+    <div class="glow-right"></div>
+
+    <!-- Desktop Left Info Panel -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <h3 class="mono">● lostandfound • UKH</h3>
+        <p style="font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px;">
+          University of Kurdistan Hewler — CSE301 Team Smartware. Opens directly from HTML with zero local hosting required.
+        </p>
+        <div class="side-row"><span>Mode</span><span id="storage-mode" class="mono" style="color:var(--cyan);">Local Offline HTML</span></div>
+        <div class="side-row"><span>Scrum Master</span><span>Ayoub Ahmed</span></div>
+        <div class="side-row"><span>Lead Dev</span><span>Zhima Karkhi</span></div>
+        <div class="side-row"><span>UI/UX Lead</span><span>Nasik Fouad</span></div>
+        <div class="side-row"><span>Frontend & QA</span><span>Dareen Ahmed</span></div>
+        <div class="side-row"><span>Supervisor</span><span style="color:var(--cyan);">Ms. Naz</span></div>
+      </div>
+
+      <div class="side-card">
+        <h3 class="mono">Live Campus Stats</h3>
+        <div class="stats-grid" id="desktop-stats"></div>
+      </div>
+    </aside>
+
+    <!-- Main Mobile Phone Shell -->
+    <div class="phone-shell">
+      <div class="dynamic-island">
+        <div class="island-dot"></div>
+        <div class="island-dot cyan"></div>
+      </div>
+
+      <div class="phone-screen" id="phone-screen">
+        <!-- Top Navbar -->
+        <header class="navbar">
+          <div class="brand">
+            <div class="brand-logo"><div class="brand-logo-inner">LF</div></div>
+            <div>
+              <div class="brand-name mono">lost<span>and</span>found</div>
+              <div class="brand-sub mono" id="nav-status">UKH • local mode</div>
+            </div>
+          </div>
+          <div class="nav-actions">
+            <button class="icon-btn" onclick="openAuthModal()" title="Account & Register">
+              👤 <span id="nav-user-label">Account</span>
+            </button>
+            <button class="icon-btn" id="view-toggle-btn" onclick="toggleFrameMode()" title="Switch Phone/Laptop View">
+              💻
+            </button>
+            <button class="icon-btn" onclick="openDMsModal()" title="Direct Messages">
+              💬 <span id="dm-badge" class="badge-dot hidden">0</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic Tab View -->
+        <main class="main-content" id="main-content"></main>
+
+        <!-- Floating Bottom Glass Dock -->
+        <nav class="bottom-dock">
+          <button class="dock-btn active" id="dock-feed" onclick="switchTab('feed')">🏠<span>Feed</span></button>
+          <button class="dock-btn" id="dock-explore" onclick="switchTab('explore')">🔍<span>Explore</span></button>
+          <button class="dock-plus" onclick="openCreateModal()" title="Report Lost or Found">+</button>
+          <button class="dock-btn" id="dock-activity" onclick="switchTab('activity')">🔔<span>Alerts</span></button>
+          <button class="dock-btn" id="dock-profile" onclick="switchTab('profile')">🪪<span>Passport</span></button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Desktop Right Panel -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <h3 class="mono">Security Protocol (R8)</h3>
+        <p style="font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:12px;">
+          Finders withhold 1 secret detail to stop false claims. Student IDs use SHA-256 hashing (NFR-04).
+        </p>
+        <button class="cta-btn cta-outline" onclick="openSupportModal()">📞 Campus Help Desk (US-01)</button>
+      </div>
+      <div class="side-card">
+        <h3 class="mono">Quick Actions</h3>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="cta-btn cta-primary" onclick="openAuthModal()">+ Create Account / Switch</button>
+          <button class="cta-btn cta-outline" onclick="resetDemoData()">↻ Reset Demo Data</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Reusable Modal Container -->
+  <div id="modal-root" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+     * UKH lostandfound — Standalone Local HTML + Optional Python SQLite Sync
+     * Works directly via file:///index.html with zero local hosting required.
+     * ========================================================================= */
+
+    const STORAGE_KEY = "ukh_lostandfound_state_v1";
+    const ZONES = [
+      "All",
+      "UKH Main Library (2nd Floor)",
+      "Computer Lab 3 (Engineering Block)",
+      "Auditorium Hall A",
+      "Student Center Lounge",
+      "Parking Lot B (North Gate)",
+      "Sports Hall & Gymnasium"
+    ];
+    const CATEGORIES = [
+      "All",
+      "Electronics",
+      "Keys & Wallets",
+      "Books & Stationery",
+      "Bags & Backpacks"
+    ];
+
+    const DEFAULT_STATE = {
+      currentUserId: "user-nasik",
+      users: [
+        {
+          id: "user-nasik",
+          studentId: "01-24-00122",
+          name: "Nasik Fouad",
+          username: "nasik.fouad",
+          email: "nasik.00122@ukh.edu.krd",
+          phone: "+964 750 412 8891",
+          role: "UI/UX & Documentation Lead",
+          bio: "Software Engineering '27 | CSE301 Smartware",
+          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+          rewardPoints: 120,
+          foundCount: 3,
+          hashedId: "e2a9c4b18f3d7e90a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0",
+          savedItemIds: ["item-2"]
+        },
+        {
+          id: "user-ayoub",
+          studentId: "01-24-00009",
+          name: "Ayoub Ahmed Ayoob",
+          username: "ayoub.ahmed",
+          email: "ayoub.00009@ukh.edu.krd",
+          phone: "+964 750 198 2234",
+          role: "Scrum Master & Architecture",
+          bio: "Computer Science senior | UKH Campus Tech",
+          avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
+          rewardPoints: 240,
+          foundCount: 6,
+          hashedId: "7f4c9a12e8b34d56f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0",
+          savedItemIds: []
+        },
+        {
+          id: "user-zhima",
+          studentId: "012400464",
+          name: "Zhima Karkhi Abbas",
+          username: "zhima.karkhi",
+          email: "zhima.00464@ukh.edu.krd",
+          phone: "+964 750 334 5512",
+          role: "Lead Developer",
+          bio: "Building systems that help people find what matters",
+          avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
+          rewardPoints: 180,
+          foundCount: 4,
+          hashedId: "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b",
+          savedItemIds: []
+        },
+        {
+          id: "user-dareen",
+          studentId: "01-24-00489",
+          name: "Dareen Ahmed",
+          username: "dareen.shaikhah",
+          email: "dareen.00489@ukh.edu.krd",
+          phone: "+964 750 771 9088",
+          role: "Frontend & QA Lead",
+          bio: "Testing everything, losing nothing | UKH 2026",
+          avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
+          rewardPoints: 95,
+          foundCount: 2,
+          hashedId: "4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b",
+          savedItemIds: []
+        },
+        {
+          id: "user-msnaz",
+          studentId: "FAC-2026-01",
+          name: "Ms. Naz",
+          username: "ms.naz_supervisor",
+          email: "naz.supervisor@ukh.edu.krd",
+          phone: "+964 750 000 1200",
+          role: "Supervisor / Security Desk Admin",
+          bio: "CSE301 Supervisor & UKH Campus Security Admin",
+          avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
+          rewardPoints: 500,
+          foundCount: 15,
+          hashedId: "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff",
+          savedItemIds: []
+        }
+      ],
+      items: [
+        {
+          id: "item-1",
+          type: "lost",
+          tagID: "UKH-LAF-8921",
+          title: "Apple AirPods Pro 2 in Forest Green Case",
+          category: "Electronics",
+          description: "Lost my AirPods Pro 2nd Gen during evening study session. Dark matte green case with a tiny silver carabiner clip.",
+          location: "UKH Main Library (2nd Floor)",
+          date: "2026-11-20",
+          time: "18:45",
+          photo: "https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-nasik",
+          status: "active",
+          secretQuestion: "",
+          secretAnswer: "",
+          likedBy: ["user-ayoub", "user-zhima"],
+          comments: [
+            { id: "c1", userId: "user-ayoub", text: "Check the 2nd floor library desk; they keep a lost box behind desk 2.", time: "2h ago" }
+          ],
+          claims: []
+        },
+        {
+          id: "item-2",
+          type: "found",
+          tagID: "UKH-LAF-7712",
+          title: "Fossil Vintage Brown Leather Wallet",
+          category: "Keys & Wallets",
+          description: "Found this brown bifold leather wallet on the bench near Computer Lab 3. Library card visible on front slot.",
+          location: "Computer Lab 3 (Engineering Block)",
+          date: "2026-11-21",
+          time: "11:15",
+          photo: "https://images.unsplash.com/photo-1627123424574-724758594e93?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-dareen",
+          status: "active",
+          secretQuestion: "What card is hidden in the zippered bill compartment?",
+          secretAnswer: "National ID copy and initial FK",
+          likedBy: ["user-nasik"],
+          comments: [
+            { id: "c3", userId: "user-msnaz", text: "Thanks Dareen! Deposit at Security Desk A if unclaimed by 5 PM.", time: "1h ago" }
+          ],
+          claims: [
+            {
+              id: "claim-1",
+              claimantId: "user-ayoub",
+              proofDescription: "Lost my brown Fossil wallet after lab class with my gym card inside.",
+              secretAnswer: "National ID copy with initial FK",
+              status: "pending",
+              time: "30m ago"
+            }
+          ]
+        },
+        {
+          id: "item-3",
+          type: "lost",
+          tagID: "UKH-LAF-9034",
+          title: "BMW 3-Series Smart Key Fob + Gym Key",
+          category: "Keys & Wallets",
+          description: "Lost car keys with a UKH lanyard and brass locker key #42 between cafeteria and North Gate parking.",
+          location: "Parking Lot B (North Gate)",
+          date: "2026-11-21",
+          time: "09:30",
+          photo: "https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-ayoub",
+          status: "active",
+          secretQuestion: "",
+          secretAnswer: "",
+          likedBy: ["user-dareen"],
+          comments: [],
+          claims: []
+        },
+        {
+          id: "item-4",
+          type: "found",
+          tagID: "UKH-LAF-5582",
+          title: "Casio fx-991EX ClassWiz Scientific Calculator",
+          category: "Books & Stationery",
+          description: "Found on table 4 in Auditorium Hall A right after the CSE301 lecture. Protective cover intact.",
+          location: "Auditorium Hall A",
+          date: "2026-11-20",
+          time: "14:00",
+          photo: "https://images.unsplash.com/photo-1594980596870-8aa52a78d8cd?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-zhima",
+          status: "active",
+          secretQuestion: "What sticker or label is inside the sliding cover?",
+          secretAnswer: "Formula sheet sticker with initials NF",
+          likedBy: ["user-ayoub"],
+          comments: [],
+          claims: [
+            {
+              id: "claim-2",
+              claimantId: "user-nasik",
+              proofDescription: "Left my calculator on row 3 during Software Engineering.",
+              secretAnswer: "Formula sheet sticker with initials NF",
+              status: "approved",
+              time: "Yesterday"
+            }
+          ]
+        },
+        {
+          id: "item-5",
+          type: "found",
+          tagID: "UKH-LAF-4419",
+          title: "Sony WH-1000XM5 Wireless Headphones (Silver)",
+          category: "Electronics",
+          description: "Found inside original hard zippered case in the Student Center lounge. Kept safely with Ms. Naz.",
+          location: "Student Center Lounge",
+          date: "2026-11-19",
+          time: "17:10",
+          photo: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-msnaz",
+          status: "active",
+          secretQuestion: "What color is the auxiliary cable inside the case?",
+          secretAnswer: "Braided orange",
+          likedBy: ["user-nasik"],
+          comments: [],
+          claims: []
+        },
+        {
+          id: "item-6",
+          type: "lost",
+          tagID: "UKH-LAF-3310",
+          title: "Black Nike Elemental 21L Backpack",
+          category: "Bags & Backpacks",
+          description: "Contains Data Structures notebook, blue pencil case, and water bottle. Misplaced after basketball practice.",
+          location: "Sports Hall & Gymnasium",
+          date: "2026-11-18",
+          time: "19:00",
+          photo: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80",
+          authorId: "user-dareen",
+          status: "reunited",
+          secretQuestion: "",
+          secretAnswer: "",
+          likedBy: ["user-ayoub", "user-nasik"],
+          comments: [],
+          claims: []
+        }
+      ],
+      chats: [
+        {
+          id: "chat-1",
+          itemId: "item-4",
+          user1Id: "user-nasik",
+          user2Id: "user-zhima",
+          messages: [
+            { senderId: "user-zhima", text: "Hi Nasik! Verified your formula sticker. It is yours!", time: "16:30" },
+            { senderId: "user-nasik", text: "Thank you so much Zhima! Meet near the library entrance?", time: "16:35" }
+          ]
+        }
+      ],
+      notifications: [
+        { id: "n1", userId: "user-nasik", text: "Zhima approved your claim for Casio Calculator! Direct chat unlocked.", time: "Yesterday", read: false },
+        { id: "n2", userId: "user-dareen", text: "Ayoub submitted an ownership claim on your Fossil Leather Wallet.", time: "30m ago", read: false }
+      ],
+      supportTickets: []
+    };
+
+    let state = loadState();
+    let activeTab = "feed";
+    let selectedZone = "All";
+    let searchQuery = "";
+    let selectedCategory = "All";
+    let flippedCards = {};
+    let isMockupMode = true;
+    let uploadedPhotoData = "";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      showToast("Demo data restored!");
+      render();
+    }
+
+    function getUser(id) {
+      return state.users.find(u => u.id === id) || state.users[0];
+    }
+
+    function currentUser() {
+      return getUser(state.currentUserId);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function sha256Hex(text) {
+      const clean = text.trim().toLowerCase();
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clean));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      let hash = 0;
+      for (let i = 0; i < clean.length; i++) {
+        hash = ((hash << 5) - hash) + clean.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash).toString(16).padStart(64, "0");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function toggleFrameMode() {
+      isMockupMode = !isMockupMode;
+      const stage = document.getElementById("stage");
+      stage.classList.toggle("mockup-mode", isMockupMode);
+      stage.classList.toggle("wide-mode", !isMockupMode);
+      document.getElementById("view-toggle-btn").textContent = isMockupMode ? "💻" : "📱";
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ["feed", "explore", "activity", "profile"].forEach(t => {
+        const btn = document.getElementById("dock-" + t);
+        if (btn) btn.classList.toggle("active", t === tab);
+      });
+      render();
+      document.getElementById("phone-screen").scrollTop = 0;
+    }
+
+    function renderBarcodeBars(seedText) {
+      let bars = "";
+      for (let i = 0; i < 36; i++) {
+        const code = seedText.charCodeAt(i % seedText.length) + i * 7;
+        const w = (code % 3) + 1;
+        bars += `<div style="width:${w}px;background:#000;"></div>`;
+      }
+      return bars;
+    }
+
+    function getStepStage(item) {
+      if (item.status === "reunited") return 4;
+      if (item.claims.some(c => c.status === "approved")) return 3;
+      if (item.claims.length > 0) return 2;
+      return 1;
+    }
+
+    function renderDesktopStats() {
+      const lost = state.items.filter(i => i.type === "lost" && i.status !== "reunited").length;
+      const found = state.items.filter(i => i.type === "found" && i.status !== "reunited").length;
+      const reunited = state.items.filter(i => i.status === "reunited").length;
+      document.getElementById("desktop-stats").innerHTML = `
+        <div class="stat-box"><span class="stat-val" style="color:var(--danger);">${lost}</span><span class="stat-lbl">Active Lost</span></div>
+        <div class="stat-box"><span class="stat-val" style="color:var(--cyan);">${found}</span><span class="stat-lbl">Items Found</span></div>
+        <div class="stat-box wide"><span class="stat-val" style="color:#60a5fa;">${reunited}</span><span class="stat-lbl">Reunited With Owners</span></div>
+      `;
+    }
+
+    function renderFeed() {
+      const user = currentUser();
+      const filtered = selectedZone === "All"
+        ? state.items
+        : state.items.filter(i => i.location === selectedZone);
+
+      let storiesHtml = `
+        <div class="story-item" onclick="openCreateModal()">
+          <div class="story-ring add"><div class="story-add-inner">+</div></div>
+          <div class="story-label">Report</div>
+        </div>
+      `;
+      state.items.slice(0, 6).forEach(it => {
+        const author = getUser(it.authorId);
+        storiesHtml += `
+          <div class="story-item" onclick="openStoryModal('${it.id}')">
+            <div class="story-ring"><img src="${escapeHtml(author.avatar)}" alt="" /></div>
+            <div class="story-label">${escapeHtml(author.name.split(" ")[0])}</div>
+          </div>
+        `;
+      });
+
+      let radarHtml = ZONES.map(zone => {
+        const count = zone === "All"
+          ? state.items.length
+          : state.items.filter(i => i.location === zone).length;
+        const shortName = zone === "All" ? "All Campus" : zone.split("(")[0].trim();
+        return `
+          <button class="radar-pill ${selectedZone === zone ? "active" : ""}"
+            onclick="selectedZone='${zone.replace(/'/g, "\\'")}'; render();">
+            <span>${escapeHtml(shortName)}</span>
+            <span class="pill-count">${count}</span>
+          </button>
+        `;
+      }).join("");
+
+      let postsHtml = filtered.length === 0
+        ? `<div style="padding:48px 20px;text-align:center;color:var(--muted);font-size:12px;">No items in this building yet.</div>`
+        : filtered.map(item => {
+            const author = getUser(item.authorId);
+            const isLiked = item.likedBy.includes(user.id);
+            const isSaved = (user.savedItemIds || []).includes(item.id);
+            const isFlipped = !!flippedCards[item.id];
+            const stage = getStepStage(item);
+            const isOwner = item.authorId === user.id;
+            const pendingCount = item.claims.filter(c => c.status === "pending").length;
+            const badgeClass = item.status === "reunited"
+              ? "type-reunited"
+              : (item.type === "lost" ? "type-lost" : "type-found");
+            const badgeText = item.status === "reunited" ? "REUNITED" : item.type.toUpperCase();
+
+            let ctaHtml = "";
+            if (item.status === "reunited") {
+              ctaHtml = `<button class="cta-btn cta-success" onclick="openDMsModal()">✓ Reunited • Open Handover Chat</button>`;
+            } else if (isOwner && item.type === "found") {
+              ctaHtml = `<button class="cta-btn cta-outline" onclick="openReviewModal('${item.id}')">🛡️ Review Claims (${pendingCount} pending)</button>`;
+            } else if (!isOwner && item.type === "found") {
+              ctaHtml = `<button class="cta-btn cta-primary" onclick="openClaimModal('${item.id}')">🔐 Claim This Item (Verify Proof)</button>`;
+            } else if (!isOwner && item.type === "lost") {
+              ctaHtml = `<button class="cta-btn cta-outline" onclick="openCommentsModal('${item.id}')">👁️ I Saw This Item — Leave Tip</button>`;
+            }
+
+            return `
+              <article class="post-card">
+                <div class="post-header">
+                  <div class="post-author">
+                    <img class="avatar-sm" src="${escapeHtml(author.avatar)}" alt="" />
+                    <div>
+                      <div class="author-name">${escapeHtml(author.name)}</div>
+                      <div class="post-loc">📍 ${escapeHtml(item.location)}</div>
+                    </div>
+                  </div>
+                  <span class="type-badge mono ${badgeClass}">${badgeText}</span>
+                </div>
+
+                <div class="media-wrap" ondblclick="doubleTapLike('${item.id}')">
+                  <button class="tag-overlay-btn mono" onclick="event.stopPropagation(); toggleFlip('${item.id}')">
+                    ${isFlipped ? "📷 Photo" : "🏷️ #" + escapeHtml(item.tagID)}
+                  </button>
+                  ${isFlipped ? `
+                    <div class="laser-tag-back">
+                      <div class="mono" style="font-size:10px;color:var(--cyan);letter-spacing:0.12em;">UKH DIGITAL LASER TAG (US-06)</div>
+                      <div class="barcode-box">
+                        <div class="barcode-bars">${renderBarcodeBars(item.tagID)}</div>
+                        <div class="barcode-text mono">${escapeHtml(item.tagID)}</div>
+                      </div>
+                      <div style="font-size:11px;color:#cbd5e1;max-width:260px;">${escapeHtml(item.title)}</div>
+                      <button class="icon-btn" onclick="copyText('#${escapeHtml(item.tagID)}')">📋 Copy Tag ID</button>
+                    </div>
+                  ` : `
+                    <img src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.title)}" />
+                    <div id="burst-${item.id}" class="heart-burst">💙</div>
+                  `}
+                </div>
+
+                <div class="stepper">
+                  <div class="step ${stage >= 1 ? "done" : ""}"><div class="step-bar"></div>Reported</div>
+                  <div class="step ${stage >= 2 ? "done" : ""}"><div class="step-bar"></div>Claimed</div>
+                  <div class="step ${stage >= 3 ? "done" : ""}"><div class="step-bar"></div>Verified</div>
+                  <div class="step ${stage >= 4 ? "done" : ""}"><div class="step-bar"></div>Reunited</div>
+                </div>
+
+                <div class="post-actions">
+                  <div class="act-group">
+                    <button class="act-btn ${isLiked ? "liked" : ""}" onclick="toggleLike('${item.id}')">
+                      ${isLiked ? "💙" : "🤍"} ${item.likedBy.length}
+                    </button>
+                    <button class="act-btn" onclick="openCommentsModal('${item.id}')">
+                      💬 ${item.comments.length}
+                    </button>
+                    <button class="act-btn" onclick="copyText('UKH lostandfound #${escapeHtml(item.tagID)} - ${escapeHtml(item.title)}')">
+                      ↗️ Share
+                    </button>
+                  </div>
+                  <button class="act-btn ${isSaved ? "liked" : ""}" onclick="toggleSave('${item.id}')">
+                    ${isSaved ? "🔖 Saved" : "📑 Save"}
+                  </button>
+                </div>
+
+                <div class="post-body">
+                  <div class="post-title">${escapeHtml(item.title)}</div>
+                  <div class="post-desc">${escapeHtml(item.description)}</div>
+                  <div class="post-meta mono">
+                    <span>#${escapeHtml(item.tagID)} • ${escapeHtml(item.category)}</span>
+                    <span>${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
+                  </div>
+                  ${ctaHtml}
+                </div>
+              </article>
+            `;
+          }).join("");
+
+      return `
+        <div class="stories-bar no-scroll">${storiesHtml}</div>
+        <div class="radar-bar">
+          <div class="radar-header mono"><span>📡 UKH Campus Live Radar</span><span>${filtered.length} Active</span></div>
+          <div class="radar-pills no-scroll">${radarHtml}</div>
+        </div>
+        ${postsHtml}
+      `;
+    }
+
+    function renderExplore() {
+      const q = searchQuery.trim().toLowerCase();
+      const results = state.items.filter(it => {
+        const matchCat = selectedCategory === "All" || it.category === selectedCategory;
+        const matchText = !q ||
+          it.title.toLowerCase().includes(q) ||
+          it.tagID.toLowerCase().includes(q) ||
+          it.location.toLowerCase().includes(q) ||
+          it.description.toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      const catPills = CATEGORIES.map(c => `
+        <button class="radar-pill ${selectedCategory === c ? "active" : ""}"
+          onclick="selectedCategory='${c}'; render();">${c}</button>
+      `).join("");
+
+      const tiles = results.map(it => `
+        <div class="explore-tile" onclick="selectedZone='${it.location.replace(/'/g, "\\'")}'; switchTab('feed')">
+          <img src="${escapeHtml(it.photo)}" alt="" />
+          <div class="explore-tile-info">
+            <div class="explore-tile-title">${escapeHtml(it.title)}</div>
+            <div class="explore-tile-sub mono">#${escapeHtml(it.tagID)} • ${it.type.toUpperCase()}</div>
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="explore-wrap">
+          <input class="search-input" type="text" placeholder="Search item, #UKH-LAF tag, or building..."
+            value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; render();" />
+          <div class="radar-pills no-scroll">${catPills}</div>
+          <div class="explore-grid">${tiles || '<div style="grid-column:span 2;text-align:center;color:var(--muted);padding:30px;">No matching items found.</div>'}</div>
+        </div>
+      `;
+    }
+
+    function renderActivity() {
+      const user = currentUser();
+      const list = state.notifications.filter(n => n.userId === user.id || n.userId === "all");
+      return `
+        <div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);">
+          <strong style="font-size:13px;">Campus Alerts</strong>
+          <button class="icon-btn" onclick="markAllRead()">Mark all read</button>
+        </div>
+        ${list.length === 0
+          ? `<div style="padding:40px;text-align:center;color:var(--muted);font-size:12px;">No notifications yet.</div>`
+          : list.map(n => `
+              <div class="notif-card ${n.read ? "" : "unread"}">
+                <div style="font-size:16px;">⚡</div>
+                <div style="font-size:12px;line-height:1.4;">
+                  <div>${escapeHtml(n.text)}</div>
+                  <div style="font-size:10px;color:var(--cyan);margin-top:3px;">${escapeHtml(n.time)}</div>
+                </div>
+              </div>
+            `).join("")}
+      `;
+    }
+
+    function renderProfile() {
+      const user = currentUser();
+      const myReports = state.items.filter(i => i.authorId === user.id);
+      const savedCount = (user.savedItemIds || []).length;
+      return `
+        <div class="profile-wrap">
+          <div class="passport-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="${escapeHtml(user.avatar)}" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);" />
+              <div>
+                <div style="font-size:15px;font-weight:800;">${escapeHtml(user.name)}</div>
+                <div class="mono" style="font-size:11px;color:var(--cyan);">@${escapeHtml(user.username)} • ${escapeHtml(user.studentId)}</div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${escapeHtml(user.role)}</div>
+              </div>
+            </div>
+            <p style="font-size:12px;color:#cbd5e1;margin-top:10px;">${escapeHtml(user.bio)}</p>
+            <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px;">
+              <div class="stat-box"><span class="stat-val">${myReports.length}</span><span class="stat-lbl">Reports</span></div>
+              <div class="stat-box"><span class="stat-val">${user.foundCount || 0}</span><span class="stat-lbl">Returned</span></div>
+              <div class="stat-box"><span class="stat-val" style="color:var(--cyan);">${user.rewardPoints || 0}</span><span class="stat-lbl">Karma</span></div>
+            </div>
+            <div class="hash-box mono">
+              <span>SHA-256: ${escapeHtml((user.hashedId || "").slice(0, 18))}...</span>
+              <button class="icon-btn" onclick="copyText('${escapeHtml(user.hashedId)}')">Copy</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="cta-btn cta-primary" onclick="openAuthModal()">+ Create / Switch</button>
+            <button class="cta-btn cta-outline" onclick="openSupportModal()">📞 Help Desk</button>
+          </div>
+
+          <div>
+            <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:8px;">MY REPORTS (${myReports.length}) • SAVED (${savedCount})</div>
+            <div class="explore-grid">
+              ${myReports.map(it => `
+                <div class="explore-tile" onclick="selectedZone='All'; switchTab('feed')">
+                  <img src="${escapeHtml(it.photo)}" alt="" />
+                  <div class="explore-tile-info">
+                    <div class="explore-tile-title">${escapeHtml(it.title)}</div>
+                    <div class="explore-tile-sub mono">#${escapeHtml(it.tagID)}</div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const user = currentUser();
+      document.getElementById("nav-user-label").textContent = "@" + user.username.split(".")[0];
+      const dmBadge = document.getElementById("dm-badge");
+      if (state.chats.length > 0) {
+        dmBadge.textContent = state.chats.length;
+        dmBadge.classList.remove("hidden");
+      } else {
+        dmBadge.classList.add("hidden");
+      }
+      renderDesktopStats();
+
+      const main = document.getElementById("main-content");
+      if (activeTab === "feed") main.innerHTML = renderFeed();
+      else if (activeTab === "explore") main.innerHTML = renderExplore();
+      else if (activeTab === "activity") main.innerHTML = renderActivity();
+      else if (activeTab === "profile") main.innerHTML = renderProfile();
+    }
+
+    /* ==================== INTERACTIONS ==================== */
+
+    function toggleFlip(id) {
+      flippedCards[id] = !flippedCards[id];
+      render();
+    }
+
+    function toggleLike(id) {
+      const user = currentUser();
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      const idx = item.likedBy.indexOf(user.id);
+      if (idx >= 0) item.likedBy.splice(idx, 1);
+      else item.likedBy.push(user.id);
+      saveState();
+      render();
+    }
+
+    function doubleTapLike(id) {
+      const user = currentUser();
+      const item = state.items.find(i => i.id === id);
+      if (item && !item.likedBy.includes(user.id)) {
+        item.likedBy.push(user.id);
+        saveState();
+      }
+      const burst = document.getElementById("burst-" + id);
+      if (burst) {
+        burst.classList.add("pop");
+        setTimeout(() => { burst.classList.remove("pop"); render(); }, 450);
+      } else {
+        render();
+      }
+    }
+
+    function toggleSave(id) {
+      const user = currentUser();
+      user.savedItemIds = user.savedItemIds || [];
+      const idx = user.savedItemIds.indexOf(id);
+      if (idx >= 0) user.savedItemIds.splice(idx, 1);
+      else user.savedItemIds.push(id);
+      saveState();
+      showToast(idx >= 0 ? "Removed from Saved" : "Saved to Passport");
+      render();
+    }
+
+    function markAllRead() {
+      state.notifications.forEach(n => { n.read = true; });
+      saveState();
+      showToast("All notifications marked read");
+      render();
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+      showToast("Copied: " + text.slice(0, 28));
+    }
+
+    /* ==================== MODALS ==================== */
+
+    function showModal(html) {
+      document.getElementById("modal-box").innerHTML = html;
+      document.getElementById("modal-root").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-root").classList.add("hidden");
+    }
+
+    function openStoryModal(itemId) {
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      const author = getUser(it.authorId);
+      showModal(`
+        <div class="modal-head">
+          <h3>⚡ Campus Alert • ${escapeHtml(author.name)}</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <img src="${escapeHtml(it.photo)}" style="width:100%;height:220px;object-fit:cover;border-radius:16px;border:1px solid var(--cyan);margin-bottom:10px;" />
+        <div class="post-title">${escapeHtml(it.title)}</div>
+        <div class="post-desc" style="font-size:12px;">${escapeHtml(it.description)}</div>
+        <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:12px;">📍 ${escapeHtml(it.location)} • #${escapeHtml(it.tagID)}</div>
+        <button class="cta-btn cta-primary" onclick="closeModal(); ${it.type === "found" ? `openClaimModal('${it.id}')` : `openCommentsModal('${it.id}')`}">
+          ${it.type === "found" ? "🔐 Claim This Item" : "👁️ Leave Sighting Tip"}
+        </button>
+      `);
+    }
+
+    function openCreateModal() {
+      uploadedPhotoData = "";
+      showModal(`
+        <div class="modal-head">
+          <h3>+ Report Lost or Found Item</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <form onsubmit="submitNewItem(event)">
+          <div class="field">
+            <label>Report Type</label>
+            <select id="new-type">
+              <option value="lost">Lost Item (I lost something)</option>
+              <option value="found">Found Item (I found something)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Item Title *</label>
+            <input id="new-title" required placeholder="e.g. MacBook Charger 67W" />
+          </div>
+          <div class="field">
+            <label>Campus Building</label>
+            <select id="new-loc">${ZONES.slice(1).map(z => `<option>${escapeHtml(z)}</option>`).join("")}</select>
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select id="new-cat">${CATEGORIES.slice(1).map(c => `<option>${escapeHtml(c)}</option>`).join("")}</select>
+          </div>
+          <div class="field">
+            <label>Description *</label>
+            <textarea id="new-desc" rows="2" required placeholder="Describe color, stickers, or where it was seen..."></textarea>
+          </div>
+          <div class="field">
+            <label>Anti-Fraud Secret Question (Optional for Found Items)</label>
+            <input id="new-secret" placeholder="e.g. What wallpaper is on the lock screen?" />
+          </div>
+          <div class="field">
+            <label>Upload Photo (Optional)</label>
+            <input type="file" accept="image/*" onchange="handlePhotoFile(this)" />
+          </div>
+          <button type="submit" class="cta-btn cta-primary">Publish & Mint #UKH-LAF Tag</button>
+        </form>
+      `);
+    }
+
+    function handlePhotoFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { uploadedPhotoData = reader.result; };
+      reader.readAsDataURL(file);
+    }
+
+    function submitNewItem(e) {
+      e.preventDefault();
+      const user = currentUser();
+      const now = new Date();
+      const newItem = {
+        id: "item-" + Date.now(),
+        type: document.getElementById("new-type").value,
+        tagID: "UKH-LAF-" + Math.floor(1000 + Math.random() * 9000),
+        title: document.getElementById("new-title").value.trim(),
+        category: document.getElementById("new-cat").value,
+        description: document.getElementById("new-desc").value.trim(),
+        location: document.getElementById("new-loc").value,
+        date: now.toISOString().slice(0, 10),
+        time: now.toTimeString().slice(0, 5),
+        photo: uploadedPhotoData || "https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80",
+        authorId: user.id,
+        status: "active",
+        secretQuestion: document.getElementById("new-secret").value.trim(),
+        secretAnswer: "",
+        likedBy: [user.id],
+        comments: [],
+        claims: []
+      };
+      state.items.unshift(newItem);
+      saveState();
+      closeModal();
+      showToast("Published #" + newItem.tagID);
+      switchTab("feed");
+    }
+
+    function openCommentsModal(itemId) {
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      const list = it.comments.map(c => {
+        const u = getUser(c.userId);
+        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;">
+          <strong style="color:var(--cyan);">@${escapeHtml(u.username)}</strong> ${escapeHtml(c.text)}
+          <div style="font-size:10px;color:#64748b;">${escapeHtml(c.time)}</div>
+        </div>`;
+      }).join("");
+
+      showModal(`
+        <div class="modal-head">
+          <h3>💬 Sightings & Tips (${it.comments.length})</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div style="max-height:220px;overflow-y:auto;margin-bottom:12px;">
+          ${list || '<p style="font-size:12px;color:var(--muted);">No tips yet. Be the first to help!</p>'}
+        </div>
+        <form onsubmit="submitComment(event, '${itemId}')" style="display:flex;gap:8px;">
+          <input id="comment-input" required placeholder="Add a campus sighting..." style="flex:1;padding:9px;border-radius:12px;background:#000;border:1px solid var(--border);color:#fff;font-size:12px;" />
+          <button type="submit" class="icon-btn" style="background:var(--cyan);color:#000;">Send</button>
+        </form>
+      `);
+    }
+
+    function submitComment(e, itemId) {
+      e.preventDefault();
+      const it = state.items.find(i => i.id === itemId);
+      const input = document.getElementById("comment-input");
+      if (!it || !input.value.trim()) return;
+      it.comments.push({ id: "c-" + Date.now(), userId: currentUser().id, text: input.value.trim(), time: "Just now" });
+      saveState();
+      openCommentsModal(itemId);
+      render();
+    }
+
+    function openClaimModal(itemId) {
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      showModal(`
+        <div class="modal-head">
+          <h3>🔐 Ownership Verification (US-07)</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <p style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">Claiming <strong>${escapeHtml(it.title)}</strong> (#${escapeHtml(it.tagID)})</p>
+        <form onsubmit="submitClaim(event, '${itemId}')">
+          ${it.secretQuestion ? `
+            <div class="field">
+              <label style="color:var(--cyan);">Finder's Secret Question (Anti-Fraud R8):</label>
+              <p style="font-size:12px;background:#000;padding:8px;border-radius:10px;border:1px solid var(--border);margin-bottom:6px;">${escapeHtml(it.secretQuestion)}</p>
+              <input id="claim-secret" required placeholder="Type your secret answer..." />
+            </div>
+          ` : ""}
+          <div class="field">
+            <label>Additional Proof of Ownership *</label>
+            <textarea id="claim-proof" rows="3" required placeholder="Describe unique marks, contents, or purchase proof..."></textarea>
+          </div>
+          <button type="submit" class="cta-btn cta-primary">Submit Verification Proof</button>
+        </form>
+      `);
+    }
+
+    function submitClaim(e, itemId) {
+      e.preventDefault();
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      const secretEl = document.getElementById("claim-secret");
+      it.claims.unshift({
+        id: "claim-" + Date.now(),
+        claimantId: currentUser().id,
+        proofDescription: document.getElementById("claim-proof").value.trim(),
+        secretAnswer: secretEl ? secretEl.value.trim() : "",
+        status: "pending",
+        time: "Just now"
+      });
+      state.notifications.unshift({
+        id: "n-" + Date.now(),
+        userId: it.authorId,
+        text: `${currentUser().name} submitted a claim on ${it.title}.`,
+        time: "Just now",
+        read: false
+      });
+      saveState();
+      closeModal();
+      showToast("Ownership claim submitted!");
+      render();
+    }
+
+    function openReviewModal(itemId) {
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      const claimsHtml = it.claims.map(cl => {
+        const u = getUser(cl.claimantId);
+        return `
+          <div style="background:#000;border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:10px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong>${escapeHtml(u.name)}</strong>
+              <span class="mono" style="color:var(--cyan);font-size:10px;">${cl.status.toUpperCase()}</span>
+            </div>
+            <p style="color:#cbd5e1;margin-bottom:4px;"><strong>Proof:</strong> ${escapeHtml(cl.proofDescription)}</p>
+            ${cl.secretAnswer ? `<p style="color:var(--cyan);margin-bottom:8px;"><strong>Secret Answer:</strong> ${escapeHtml(cl.secretAnswer)}</p>` : ""}
+            ${cl.status === "pending" ? `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button class="cta-btn cta-primary" onclick="decideClaim('${itemId}','${cl.id}','approved')">✓ Approve</button>
+                <button class="cta-btn cta-outline" onclick="decideClaim('${itemId}','${cl.id}','rejected')">✕ Reject</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+
+      showModal(`
+        <div class="modal-head">
+          <h3>🛡️ Review Ownership Claims</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        ${claimsHtml || '<p style="font-size:12px;color:var(--muted);">No claims received yet.</p>'}
+      `);
+    }
+
+    function decideClaim(itemId, claimId, status) {
+      const it = state.items.find(i => i.id === itemId);
+      const cl = it && it.claims.find(c => c.id === claimId);
+      if (!cl) return;
+      cl.status = status;
+      if (status === "approved") {
+        it.status = "reunited";
+        const finder = getUser(it.authorId);
+        finder.rewardPoints = (finder.rewardPoints || 0) + 50;
+        finder.foundCount = (finder.foundCount || 0) + 1;
+        state.chats.unshift({
+          id: "chat-" + Date.now(),
+          itemId: it.id,
+          user1Id: it.authorId,
+          user2Id: cl.claimantId,
+          messages: [{ senderId: it.authorId, text: `Verified! Let's arrange handover for ${it.title}.`, time: "Just now" }]
+        });
+        state.notifications.unshift({
+          id: "n-" + Date.now(),
+          userId: cl.claimantId,
+          text: `${finder.name} approved your claim for ${it.title}! Chat unlocked.`,
+          time: "Just now",
+          read: false
+        });
+        showToast("Claim approved! +50 Karma & Chat unlocked.");
+      } else {
+        showToast("Claim rejected.");
+      }
+      saveState();
+      closeModal();
+      render();
+    }
+
+    function openDMsModal() {
+      const user = currentUser();
+      const myChats = state.chats.filter(c => c.user1Id === user.id || c.user2Id === user.id);
+      const chat = myChats[0];
+      if (!chat) {
+        showModal(`
+          <div class="modal-head"><h3>💬 Direct Messages</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <p style="font-size:12px;color:var(--muted);">No unlocked chats yet. Approve or verify a claim to unlock handover chat.</p>
+        `);
+        return;
+      }
+      const otherId = chat.user1Id === user.id ? chat.user2Id : chat.user1Id;
+      const other = getUser(otherId);
+      const msgs = chat.messages.map(m => `
+        <div class="chat-bubble ${m.senderId === user.id ? "chat-me" : "chat-them"}">
+          <div>${escapeHtml(m.text)}</div>
+          <div style="font-size:9px;opacity:0.7;margin-top:3px;">${escapeHtml(m.time)}</div>
+        </div>
+      `).join("");
+
+      showModal(`
+        <div class="modal-head">
+          <h3>💬 Chat with ${escapeHtml(other.name)}</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div style="font-size:11px;color:var(--cyan);margin-bottom:8px;">📞 ${escapeHtml(other.phone || "UKH Verified Contact")}</div>
+        <div style="max-height:240px;overflow-y:auto;padding:4px 0;margin-bottom:10px;">${msgs}</div>
+        <form onsubmit="sendDm(event, '${chat.id}')" style="display:flex;gap:8px;">
+          <input id="dm-input" required placeholder="Type handover message..." style="flex:1;padding:9px;border-radius:12px;background:#000;border:1px solid var(--border);color:#fff;font-size:12px;" />
+          <button type="submit" class="icon-btn" style="background:var(--cyan);color:#000;">Send</button>
+        </form>
+      `);
+    }
+
+    function sendDm(e, chatId) {
+      e.preventDefault();
+      const chat = state.chats.find(c => c.id === chatId);
+      const input = document.getElementById("dm-input");
+      if (!chat || !input.value.trim()) return;
+      chat.messages.push({ senderId: currentUser().id, text: input.value.trim(), time: "Just now" });
+      saveState();
+      openDMsModal();
+    }
+
+    function openAuthModal() {
+      const user = currentUser();
+      const switcher = state.users.map(u => `
+        <button onclick="switchProfile('${u.id}')" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:8px;margin-bottom:6px;border-radius:12px;background:${u.id === user.id ? "rgba(0,210,255,0.16)" : "#000"};border:1px solid ${u.id === user.id ? "var(--cyan)" : "var(--border)"};color:#fff;cursor:pointer;">
+          <span style="font-size:12px;font-weight:700;">${escapeHtml(u.name)} <span style="color:var(--cyan);font-size:10px;">@${escapeHtml(u.username)}</span></span>
+          <span style="font-size:10px;color:var(--cyan);">${u.id === user.id ? "Active" : "Switch →"}</span>
+        </button>
+      `).join("");
+
+      showModal(`
+        <div class="modal-head">
+          <h3>👤 Account & Student Passport</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <form onsubmit="registerNewAccount(event)" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+          <div class="mono" style="font-size:10px;color:var(--cyan);margin-bottom:8px;">CREATE NEW UKH ACCOUNT (SHA-256 PROTECTED)</div>
+          <div class="field"><label>Full Name *</label><input id="reg-name" required placeholder="e.g. Sarkawt Barzan" /></div>
+          <div class="field"><label>UKH Student ID *</label><input id="reg-sid" required placeholder="e.g. 2024-UKH-0914" /></div>
+          <div class="field"><label>Username *</label><input id="reg-user" required placeholder="e.g. sarkawt_b" /></div>
+          <div class="field"><label>UKH Email *</label><input id="reg-email" type="email" required placeholder="sarkawt@ukh.edu.krd" /></div>
+          <div class="field"><label>Phone</label><input id="reg-phone" placeholder="+964 750 ..." /></div>
+          <button type="submit" class="cta-btn cta-primary">Create Account (+15 Karma)</button>
+        </form>
+        <div class="mono" style="font-size:10px;color:var(--cyan);margin-bottom:6px;">OR SWITCH EXISTING PROFILE:</div>
+        <div style="max-height:170px;overflow-y:auto;">${switcher}</div>
+      `);
+    }
+
+    async function registerNewAccount(e) {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const studentId = document.getElementById("reg-sid").value.trim();
+      const username = document.getElementById("reg-user").value.trim().replace(/^@/, "").toLowerCase();
+      const email = document.getElementById("reg-email").value.trim();
+      const phone = document.getElementById("reg-phone").value.trim();
+      const hashedId = await sha256Hex(studentId);
+
+      const newUser = {
+        id: "user-" + Date.now(),
+        studentId,
+        name,
+        username,
+        email,
+        phone,
+        role: "UKH Student",
+        bio: "Student at University of Kurdistan Hewler",
+        avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=00d2ff,0070f3`,
+        rewardPoints: 15,
+        foundCount: 0,
+        hashedId,
+        savedItemIds: []
+      };
+
+      state.users.unshift(newUser);
+      state.currentUserId = newUser.id;
+      saveState();
+
+      if (location.protocol.startsWith("http")) {
+        fetch("/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ studentId, name, username, email, phone })
+        }).catch(() => {});
+      }
+
+      closeModal();
+      showToast("Welcome " + name + "! Account saved.");
+      render();
+    }
+
+    function switchProfile(userId) {
+      state.currentUserId = userId;
+      saveState();
+      closeModal();
+      showToast("Switched to " + getUser(userId).name);
+      render();
+    }
+
+    function openSupportModal() {
+      showModal(`
+        <div class="modal-head">
+          <h3>📞 UKH Security & Help Desk (US-01)</h3>
+          <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">
+          Contact Supervisor Ms. Naz or Campus Security Desk A (+964 750 000 1200) for disputes or unclaimed valuables.
+        </p>
+        <form onsubmit="submitSupport(event)">
+          <div class="field"><label>Topic *</label><input id="sup-topic" required placeholder="e.g. Disputed ownership claim" /></div>
+          <div class="field"><label>Details *</label><textarea id="sup-details" rows="3" required placeholder="Explain how Security can help..."></textarea></div>
+          <button type="submit" class="cta-btn cta-primary">Submit Support Ticket</button>
+        </form>
+      `);
+    }
+
+    function submitSupport(e) {
+      e.preventDefault();
+      state.supportTickets.unshift({
+        id: "t-" + Date.now(),
+        userId: currentUser().id,
+        topic: document.getElementById("sup-topic").value.trim(),
+        details: document.getElementById("sup-details").value.trim(),
+        time: "Just now"
+      });
+      saveState();
+      closeModal();
+      showToast("Support ticket sent to Campus Security!");
+    }
+
+    // Initial boot
+    render();
+  </script>
+</body>
 </html>
