@@ -1,3 +1,8 @@
+# Node, Vite & Firebase cache
+node_modules/
+dist/
+.firebase/
+
 # Python cache & virtual environments
 __pycache__/
 *.py[cod]
@@ -14,3 +19,4 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+node_modules
