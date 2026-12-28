@@ -252,11 +252,165 @@ export default function App() {
     notify(`Copied ${text}`);
   }
 
+  /* Scroll-reactive progress bar, hero parallax, velocity tilt, and menu rail equalizer */
+  useEffect(() => {
+    let rafId = 0;
+    let settleTimer = 0;
+    let lastScrollY = window.scrollY || 0;
+    const root = document.documentElement;
+    const stripes = document.querySelectorAll('.menu-rail-stripe');
+
+    const updateScrollVars = () => {
+      rafId = 0;
+      const scrollY = window.scrollY || 0;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.min(1, Math.max(0, scrollY / maxScroll));
+      const heroFactor = Math.min(1, scrollY / 560);
+      const velocity = scrollY - lastScrollY;
+      lastScrollY = scrollY;
+
+      const tilt = Math.max(-1.2, Math.min(1.2, velocity * 0.035));
+      const imgShift = (progress - 0.5) * 28;
+      const dividerShift = (progress - 0.5) * -60;
+
+      root.style.setProperty('--scroll-progress', progress.toFixed(4));
+      root.style.setProperty('--hero-shift', `${(heroFactor * 64).toFixed(1)}px`);
+      root.style.setProperty('--hero-scale', (1 - heroFactor * 0.045).toFixed(4));
+      root.style.setProperty('--hero-fade', (1 - heroFactor * 0.55).toFixed(3));
+      root.style.setProperty('--watermark-shift', `${((1 - progress) * 72).toFixed(1)}px`);
+      root.style.setProperty('--img-shift', `${imgShift.toFixed(1)}px`);
+      root.style.setProperty('--divider-shift', `${dividerShift.toFixed(1)}px`);
+      root.style.setProperty('--scroll-tilt', `${tilt.toFixed(3)}deg`);
+
+      if (stripes.length) {
+        const activeIdx = Math.min(stripes.length - 1, Math.floor(progress * stripes.length));
+        stripes.forEach((stripe, i) => {
+          stripe.classList.toggle('is-active', i === activeIdx);
+        });
+      }
+
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        root.style.setProperty('--scroll-tilt', '0deg');
+      }, 110);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScrollVars);
+    };
+
+    updateScrollVars();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      clearTimeout(settleTimer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  /* Interactive pointer tilt & spotlight on item cards (no re-renders) */
+  function handleCardPointerMove(e) {
+    const card = e.currentTarget;
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    const rx = ((0.5 - y) * 5.5).toFixed(2);
+    const ry = ((x - 0.5) * 5.5).toFixed(2);
+    card.style.setProperty('--tilt-x', `${rx}deg`);
+    card.style.setProperty('--tilt-y', `${ry}deg`);
+    card.style.setProperty('--spot-x', `${(x * 100).toFixed(1)}%`);
+    card.style.setProperty('--spot-y', `${(y * 100).toFixed(1)}%`);
+  }
+
+  function handleCardPointerLeave(e) {
+    const card = e.currentTarget;
+    card.style.setProperty('--tilt-x', '0deg');
+    card.style.setProperty('--tilt-y', '0deg');
+  }
+
+  /* Count-up animation for editorial stats when scrolled into view */
+  const statsRef = React.useRef(null);
+  const [statsVisible, setStatsVisible] = useState(false);
+  const [displayStats, setDisplayStats] = useState({ lost: 0, found: 0, reunited: 0, members: 0 });
+
+  useEffect(() => {
+    const node = statsRef.current;
+    if (!node) return;
+    if (!('IntersectionObserver' in window)) {
+      setStatsVisible(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setStatsVisible(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!statsVisible) return;
+    const duration = 680;
+    const start = performance.now();
+    let raf = 0;
+
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayStats({
+        lost: Math.round(stats.lost * eased),
+        found: Math.round(stats.found * eased),
+        reunited: Math.round(stats.reunited * eased),
+        members: Math.round(stats.members * eased),
+      });
+      if (t < 1) raf = window.requestAnimationFrame(tick);
+    };
+
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [statsVisible, stats.lost, stats.found, stats.reunited, stats.members]);
+
+  useEffect(() => {
+    const targets = document.querySelectorAll('.reveal');
+    if (!targets.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+      targets.forEach((el) => { el.dataset.revealed = 'true'; });
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.dataset.revealed = 'true';
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+    );
+
+    targets.forEach((el) => {
+      if (el.dataset.revealed !== 'true') observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [filteredItems.length, typeFilter, selectedBuilding, selectedCategory, loading]);
+
   return (
     <>
-      {/* PERSISTENT RIGHT-EDGE NIICE MENU RAIL */}
+      <div className="scroll-progress" aria-hidden="true" />
+      {/* PERSISTENT RIGHT-EDGE MENU RAIL */}
       <div className="menu-rail" onClick={() => setShowMenu(true)} role="button" tabIndex={0} aria-label="Open menu">
-        <Menu size={20} color="#fcf9f5" />
+        <Menu size={20} color="#0f172a" />
         <span className="menu-rail-label">MENU</span>
         <div className="menu-rail-stripes">
           <div className="menu-rail-stripe" style={{ background: 'var(--coral-bg)' }} />
@@ -267,48 +421,50 @@ export default function App() {
         </div>
       </div>
 
-      {/* SLIDE-OVER FULL-HEIGHT MENU */}
-      {showMenu && (
-        <div className="menu-overlay" onClick={(e) => e.target === e.currentTarget && setShowMenu(false)}>
-          <div className="menu-drawer">
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-                <span className="eyebrow" style={{ color: 'var(--muted-dark)' }}>[ NAVIGATION ]</span>
-                <button className="niice-btn ghost-dark" onClick={() => setShowMenu(false)}>
-                  <X size={15} /> Close
-                </button>
-              </div>
-              <button className="menu-link" onClick={() => { setTypeFilter('all'); scrollToSection('feed'); }}>
-                <span>All Reports</span><span className="mono" style={{ fontSize: '0.85rem' }}>{items.length}</span>
-              </button>
-              <button className="menu-link" onClick={() => { setTypeFilter('lost'); scrollToSection('feed'); }}>
-                <span>Lost Items</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.lost}</span>
-              </button>
-              <button className="menu-link" onClick={() => { setTypeFilter('found'); scrollToSection('feed'); }}>
-                <span>Found Items</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.found}</span>
-              </button>
-              <button className="menu-link" onClick={() => { setOpenAccordion('claims'); scrollToSection('tools'); }}>
-                <span>Claims Queue</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.pendingClaims}</span>
-              </button>
-              <button className="menu-link" onClick={() => { setOpenAccordion('chat'); scrollToSection('tools'); }}>
-                <span>Handover Chat</span><span className="mono" style={{ fontSize: '0.85rem' }}>{myChats.length}</span>
-              </button>
-              <button className="menu-link" onClick={() => { setOpenAccordion('security'); scrollToSection('tools'); }}>
-                <span>Security Desk</span><span className="mono" style={{ fontSize: '0.85rem' }}>{tickets.length}</span>
+      {/* SLIDE-OVER FULL-HEIGHT MENU (ANIMATED OPEN & CLOSE) */}
+      <div
+        className={`menu-overlay ${showMenu ? 'is-open' : ''}`}
+        aria-hidden={!showMenu}
+        onClick={(e) => e.target === e.currentTarget && setShowMenu(false)}
+      >
+        <div className="menu-drawer">
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
+              <span className="eyebrow" style={{ color: 'var(--muted-light)' }}>[ NAVIGATION ]</span>
+              <button className="niice-btn sm" onClick={() => setShowMenu(false)}>
+                <X size={15} /> Close
               </button>
             </div>
+            <button className="menu-link" style={{ '--link-delay': '60ms' }} onClick={() => { setTypeFilter('all'); scrollToSection('feed'); }}>
+              <span>All Reports</span><span className="mono" style={{ fontSize: '0.85rem' }}>{items.length}</span>
+            </button>
+            <button className="menu-link" style={{ '--link-delay': '100ms' }} onClick={() => { setTypeFilter('lost'); scrollToSection('feed'); }}>
+              <span>Lost Items</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.lost}</span>
+            </button>
+            <button className="menu-link" style={{ '--link-delay': '140ms' }} onClick={() => { setTypeFilter('found'); scrollToSection('feed'); }}>
+              <span>Found Items</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.found}</span>
+            </button>
+            <button className="menu-link" style={{ '--link-delay': '180ms' }} onClick={() => { setOpenAccordion('claims'); scrollToSection('tools'); }}>
+              <span>Claims Queue</span><span className="mono" style={{ fontSize: '0.85rem' }}>{stats.pendingClaims}</span>
+            </button>
+            <button className="menu-link" style={{ '--link-delay': '220ms' }} onClick={() => { setOpenAccordion('chat'); scrollToSection('tools'); }}>
+              <span>Handover Chat</span><span className="mono" style={{ fontSize: '0.85rem' }}>{myChats.length}</span>
+            </button>
+            <button className="menu-link" style={{ '--link-delay': '260ms' }} onClick={() => { setOpenAccordion('security'); scrollToSection('tools'); }}>
+              <span>Security Desk</span><span className="mono" style={{ fontSize: '0.85rem' }}>{tickets.length}</span>
+            </button>
+          </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button className="niice-btn on-dark full" onClick={() => { setShowMenu(false); setShowReportDrawer(true); }}>
-                <span>+ Report Lost or Found</span><span>▸</span>
-              </button>
-              <button className="niice-btn ghost-dark full" onClick={() => { setShowMenu(false); setShowAccountDrawer(true); }}>
-                <span>{currentUser ? `Account: @${currentUser.username}` : 'Sign In / Register'}</span><span>▸</span>
-              </button>
-            </div>
+          <div className="menu-footer-actions">
+            <button className="niice-btn primary-cta full" onClick={() => { setShowMenu(false); setShowReportDrawer(true); }}>
+              <span>+ Report Lost or Found</span><span>▸</span>
+            </button>
+            <button className="niice-btn full" onClick={() => { setShowMenu(false); setShowAccountDrawer(true); }}>
+              <span>{currentUser ? `Account: @${currentUser.username}` : 'Sign In / Register'}</span><span>▸</span>
+            </button>
           </div>
         </div>
-      )}
+      </div>
 
       <div className="page-wrap">
         {/* ==================== 1. FULL-BLEED ESPRESSO HERO ==================== */}
@@ -318,29 +474,8 @@ export default function App() {
               lostandfound
             </div>
 
-            <nav className="hero-nav-stack" aria-label="Quick filters">
-              <button className={`hero-nav-link ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => { setTypeFilter('all'); scrollToSection('feed'); }}>
-                All Reports ({items.length})
-              </button>
-              <button className={`hero-nav-link ${typeFilter === 'lost' ? 'active' : ''}`} onClick={() => { setTypeFilter('lost'); scrollToSection('feed'); }}>
-                Lost Items ({stats.lost})
-              </button>
-              <button className={`hero-nav-link ${typeFilter === 'found' ? 'active' : ''}`} onClick={() => { setTypeFilter('found'); scrollToSection('feed'); }}>
-                Found Items ({stats.found})
-              </button>
-              <button className={`hero-nav-link ${typeFilter === 'reunited' ? 'active' : ''}`} onClick={() => { setTypeFilter('reunited'); scrollToSection('feed'); }}>
-                Reunited ({stats.reunited})
-              </button>
-              <button className="hero-nav-link" onClick={() => { setOpenAccordion('claims'); scrollToSection('tools'); }}>
-                Claims &amp; Chat
-              </button>
-            </nav>
-
             <div className="hero-nav-right">
-              <span className="eyebrow" style={{ color: firestoreError ? 'var(--coral-bg)' : 'var(--sage-bg)' }}>
-                [ {firestoreError ? 'RULES ERROR' : connected ? 'FIRESTORE LIVE' : 'CONNECTING'} ]
-              </span>
-              <button className="niice-btn ghost-dark" onClick={() => setShowAccountDrawer(true)}>
+              <button className="niice-btn sm" onClick={() => setShowAccountDrawer(true)}>
                 {currentUser ? `@${currentUser.username}` : 'Account'} ▸
               </button>
             </div>
@@ -352,7 +487,7 @@ export default function App() {
                 [ UNIVERSITY OF KURDISTAN HEWLER — SMARTWARE ]
               </div>
               <h1 className="hero-display">
-                Find what&apos;s <span className="pixel">{'{l}'}</span>ost on campus.
+                Find what&apos;s lost on campus.
               </h1>
               <p className="hero-sub">
                 A live campus lost-and-found desk backed by Firebase Firestore. Tag every item with
@@ -367,7 +502,7 @@ export default function App() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="SEARCH ITEM, #UKH-LAF TAG, OR BUILDING..."
                 />
-                <button className="niice-btn on-dark full" onClick={() => setShowReportDrawer(true)}>
+                <button className="niice-btn primary-cta full" onClick={() => setShowReportDrawer(true)}>
                   <span>+ Report Item</span>
                   <span>▸</span>
                 </button>
@@ -376,10 +511,7 @@ export default function App() {
           </div>
         </section>
 
-        {/* PIXEL EDGE: DARK -> LIGHT */}
-        <PixelDivider topColor="#353027" bottomColor="#fcf9f5" />
-
-        {/* ==================== 2. WARM CREAM EDITORIAL REPORT GRID ==================== */}
+        {/* ==================== 2. EDITORIAL REPORT GRID ==================== */}
         <section id="feed" className="light-section">
           {firestoreError && (
             <div className="banner error">
@@ -398,13 +530,13 @@ export default function App() {
             </div>
           )}
 
-          <div className="section-header-grid">
+          <div className="section-header-grid reveal">
             <div className="section-heading">
               <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>
                 [ LIVE CAMPUS BOARD · {filteredItems.length} ITEMS ]
               </div>
               <div>
-                Recent <span className="pixel">{'{r}'}</span>eports
+                Recent reports
               </div>
             </div>
 
@@ -433,7 +565,7 @@ export default function App() {
           </div>
 
           {/* Campus Building Filter Strip */}
-          <div className="building-strip">
+          <div className="building-strip reveal" style={{ '--reveal-delay': '60ms' }}>
             <button
               className={`filter-chip ${selectedBuilding === 'All' ? 'active' : ''}`}
               onClick={() => setSelectedBuilding('All')}
@@ -481,7 +613,10 @@ export default function App() {
                 return (
                   <article
                     key={item.id}
-                    className={`item-card ${idx === 0 && filteredItems.length >= 3 ? 'featured' : ''}`}
+                    className={`item-card reveal ${idx === 0 && filteredItems.length >= 3 ? 'featured' : ''}`}
+                    style={{ '--reveal-delay': `${Math.min(idx % 6, 5) * 60}ms` }}
+                    onPointerMove={handleCardPointerMove}
+                    onPointerLeave={handleCardPointerLeave}
                     onClick={() => setSelectedItemId(item.id)}
                   >
                     <div className="item-card-media">
@@ -521,235 +656,226 @@ export default function App() {
           )}
         </section>
 
-        {/* PIXEL EDGE: LIGHT -> DARK */}
-        <PixelDivider topColor="#fcf9f5" bottomColor="#353027" />
-
-        {/* ==================== 3. COLOR-FLOODED SPECIALTY ACCORDIONS ==================== */}
-        <section id="tools" className="dark-section">
-          <div className="eyebrow" style={{ color: 'var(--muted-dark)' }}>
-            [ CAMPUS WORKFLOWS — REAL-TIME FIRESTORE ]
+        {/* ==================== 3. SIMPLE TABBED CAMPUS WORKFLOWS ==================== */}
+        <section id="tools" className="tools-section">
+          <div className="eyebrow reveal" style={{ color: 'var(--muted-dark)' }}>
+            [ CAMPUS WORKFLOWS ]
           </div>
-          <h2 style={{ margin: '10px 0 0', fontSize: 'clamp(2rem, 1.2rem + 2.8vw, 3.8rem)', fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 0.96 }}>
-            Verify, <span className="pixel">{'{c}'}</span>hat &amp; reunite.
+          <h2 className="reveal" style={{ '--reveal-delay': '60ms', margin: '10px 0 0', fontSize: 'clamp(2rem, 1.2rem + 2.8vw, 3.6rem)', fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 0.98 }}>
+            Verify, chat &amp; reunite.
           </h2>
 
-          <div className="accordion-list">
-            {/* 01: CLAIMS QUEUE (LILAC FLOOD) */}
-            <div className={`accordion-row ${openAccordion === 'claims' ? 'open-lilac' : ''}`}>
-              <button
-                className="accordion-trigger"
-                onClick={() => setOpenAccordion(openAccordion === 'claims' ? '' : 'claims')}
-              >
-                <span className="mono" style={{ fontSize: '0.82rem' }}>[ 01 ]</span>
-                <span className="accordion-title">
-                  <span className="pixel">{'{c}'}</span>laims &amp; verification
-                </span>
-                <span className="mono" style={{ fontSize: '0.82rem' }}>
-                  {stats.pendingClaims} PENDING {openAccordion === 'claims' ? '−' : '+'}
-                </span>
-              </button>
-              {openAccordion === 'claims' && (
-                <div className="accordion-content">
-                  {claims.length === 0 ? (
-                    <p style={{ margin: 0 }}>No ownership claims submitted yet.</p>
-                  ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-                      {claims.map((claim) => {
-                        const it = items.find((i) => i.id === claim.itemId);
-                        const claimant = usersById[claim.claimantId] || { name: 'Student' };
-                        const canReview = currentUser && it && it.authorId === currentUser.id;
-                        return (
-                          <div key={claim.id} className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--lilac-ink)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                              <strong>{it?.title || 'Found Item'}</strong>
-                              <span className="mono" style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>[{claim.status}]</span>
-                            </div>
-                            <div style={{ fontSize: '0.85rem', color: 'var(--muted-light)', marginBottom: 6 }}>
-                              <strong>{claimant.name}:</strong> {claim.proofDescription}
-                            </div>
-                            {claim.secretAnswer && (
-                              <div style={{ fontSize: '0.82rem', background: 'var(--lilac-bg)', color: 'var(--lilac-ink)', padding: '5px 8px', marginBottom: 8 }}>
-                                Secret answer: {claim.secretAnswer}
-                              </div>
-                            )}
-                            {claim.status === 'pending' && canReview && (
-                              <div style={{ display: 'flex', gap: 8 }}>
-                                <button className="niice-btn sm" style={{ flex: 1, background: 'var(--sage-bg)', color: 'var(--sage-ink)' }} onClick={() => handleReviewClaim(claim, it, 'approved')}>
-                                  <Check size={13} /> Approve (+50)
-                                </button>
-                                <button className="niice-btn sm" onClick={() => handleReviewClaim(claim, it, 'rejected')}>
-                                  Reject
-                                </button>
-                              </div>
-                            )}
+          <div className="tools-tabs" role="tablist" aria-label="Campus workflows">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={openAccordion === 'claims'}
+              className={`tools-tab tab-lilac ${openAccordion === 'claims' ? 'active' : ''}`}
+              onClick={() => setOpenAccordion('claims')}
+            >
+              <span>Claims &amp; Verification</span>
+              <span className="tools-tab-badge">{stats.pendingClaims} pending</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={openAccordion === 'chat'}
+              className={`tools-tab tab-sage ${openAccordion === 'chat' ? 'active' : ''}`}
+              onClick={() => setOpenAccordion('chat')}
+            >
+              <span>Handover Chat</span>
+              <span className="tools-tab-badge">{myChats.length} threads</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={openAccordion === 'security'}
+              className={`tools-tab tab-coral ${openAccordion === 'security' ? 'active' : ''}`}
+              onClick={() => setOpenAccordion('security')}
+            >
+              <span>Security Desk</span>
+              <span className="tools-tab-badge">{tickets.length} tickets</span>
+            </button>
+          </div>
+
+          <div className="tools-panel">
+            {/* TAB 1: CLAIMS */}
+            {(openAccordion === 'claims' || !openAccordion) && (
+              <div>
+                <p className="tools-helper">
+                  Review ownership claims submitted on found items. Finders can approve a claim to unlock handover chat and earn +50 karma.
+                </p>
+                {claims.length === 0 ? (
+                  <p style={{ margin: 0, color: 'var(--muted-light)' }}>No ownership claims submitted yet.</p>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                    {claims.map((claim) => {
+                      const it = items.find((i) => i.id === claim.itemId);
+                      const claimant = usersById[claim.claimantId] || { name: 'Student' };
+                      const canReview = currentUser && it && it.authorId === currentUser.id;
+                      return (
+                        <div key={claim.id} className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
+                            <strong>{it?.title || 'Found Item'}</strong>
+                            <span className="mono" style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>[{claim.status}]</span>
                           </div>
+                          <div style={{ fontSize: '0.88rem', color: 'var(--muted-light)', marginBottom: 8 }}>
+                            <strong>{claimant.name}:</strong> {claim.proofDescription}
+                          </div>
+                          {claim.secretAnswer && (
+                            <div style={{ fontSize: '0.82rem', background: 'var(--lilac-bg)', color: 'var(--lilac-ink)', padding: '6px 10px', marginBottom: 10 }}>
+                              Secret answer: {claim.secretAnswer}
+                            </div>
+                          )}
+                          {claim.status === 'pending' && canReview && (
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button className="niice-btn sm" style={{ flex: 1, background: 'var(--sage-bg)', color: 'var(--sage-ink)' }} onClick={() => handleReviewClaim(claim, it, 'approved')}>
+                                <Check size={13} /> Approve (+50)
+                              </button>
+                              <button className="niice-btn sm" onClick={() => handleReviewClaim(claim, it, 'rejected')}>
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: HANDOVER CHAT */}
+            {openAccordion === 'chat' && (
+              <div>
+                <p className="tools-helper">
+                  Coordinate campus pickup directly with the finder or owner once a claim is approved.
+                </p>
+                {myChats.length === 0 ? (
+                  <p style={{ margin: 0, color: 'var(--muted-light)' }}>
+                    No active chats yet. Handover chat unlocks automatically when a finder approves a claim.
+                  </p>
+                ) : (
+                  <div className="chat-grid">
+                    <div style={{ borderRight: '1px solid var(--stroke-dark)' }}>
+                      {myChats.map((ch) => {
+                        const peerId = (ch.participants || []).find((id) => id !== currentUser?.id);
+                        const peer = usersById[peerId] || { name: 'UKH Member' };
+                        return (
+                          <button
+                            key={ch.id}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '12px 14px',
+                              border: 'none',
+                              borderBottom: '1px solid var(--stroke)',
+                              background: activeChat?.id === ch.id ? 'var(--sage-bg)' : 'transparent',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => setActiveChatId(ch.id)}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{peer.name}</div>
+                            <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-light)' }}>
+                              #{ch.tagID} · {ch.itemTitle}
+                            </div>
+                          </button>
                         );
                       })}
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 02: HANDOVER CHAT (SAGE FLOOD) */}
-            <div className={`accordion-row ${openAccordion === 'chat' ? 'open-sage' : ''}`}>
-              <button
-                className="accordion-trigger"
-                onClick={() => setOpenAccordion(openAccordion === 'chat' ? '' : 'chat')}
-              >
-                <span className="mono" style={{ fontSize: '0.82rem' }}>[ 02 ]</span>
-                <span className="accordion-title">
-                  <span className="pixel">{'{h}'}</span>andover chat
-                </span>
-                <span className="mono" style={{ fontSize: '0.82rem' }}>
-                  {myChats.length} THREADS {openAccordion === 'chat' ? '−' : '+'}
-                </span>
-              </button>
-              {openAccordion === 'chat' && (
-                <div className="accordion-content">
-                  {myChats.length === 0 ? (
-                    <p style={{ margin: 0 }}>
-                      Direct handover chat unlocks automatically when a finder approves a claim (US-05).
-                    </p>
-                  ) : (
-                    <div className="chat-grid">
-                      <div style={{ borderRight: '1px solid var(--stroke-dark)' }}>
-                        {myChats.map((ch) => {
-                          const peerId = (ch.participants || []).find((id) => id !== currentUser?.id);
-                          const peer = usersById[peerId] || { name: 'UKH Member' };
-                          return (
-                            <button
-                              key={ch.id}
-                              style={{
-                                width: '100%',
-                                textAlign: 'left',
-                                padding: '12px 14px',
-                                border: 'none',
-                                borderBottom: '1px solid var(--stroke)',
-                                background: activeChat?.id === ch.id ? 'var(--sage-bg)' : 'transparent',
-                                cursor: 'pointer',
-                              }}
-                              onClick={() => setActiveChatId(ch.id)}
-                            >
-                              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{peer.name}</div>
-                              <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-light)' }}>
-                                #{ch.tagID} · {ch.itemTitle}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {activeChat && (
-                        <div style={{ display: 'flex', flexDirection: 'column', height: 360 }}>
-                          <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                            {(activeChat.messages || []).map((m) => (
-                              <div key={m.id} className={`bubble ${m.senderId === currentUser?.id ? 'bubble-me' : 'bubble-them'}`}>
-                                {m.text}
-                              </div>
-                            ))}
-                          </div>
-                          <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--stroke-dark)' }}>
-                            <input
-                              style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--stroke-dark)', fontSize: '0.88rem', outline: 'none' }}
-                              value={chatInput}
-                              onChange={(e) => setChatInput(e.target.value)}
-                              placeholder="Coordinate campus pickup..."
-                            />
-                            <button type="submit" className="niice-btn sm" style={{ background: 'var(--dark)', color: 'var(--light)' }}>
-                              <Send size={13} /> Send
-                            </button>
-                          </form>
+                    {activeChat && (
+                      <div style={{ display: 'flex', flexDirection: 'column', height: 340 }}>
+                        <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {(activeChat.messages || []).map((m) => (
+                            <div key={m.id} className={`bubble ${m.senderId === currentUser?.id ? 'bubble-me' : 'bubble-them'}`}>
+                              {m.text}
+                            </div>
+                          ))}
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                        <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--stroke-dark)' }}>
+                          <input
+                            style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--stroke-dark)', fontSize: '0.88rem', outline: 'none' }}
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            placeholder="Write a message to arrange pickup..."
+                          />
+                          <button type="submit" className="niice-btn sm" style={{ background: 'var(--dark)', color: 'var(--light)' }}>
+                            <Send size={13} /> Send
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
-            {/* 03: SECURITY DESK (CORAL FLOOD) */}
-            <div className={`accordion-row ${openAccordion === 'security' ? 'open-coral' : ''}`}>
-              <button
-                className="accordion-trigger"
-                onClick={() => setOpenAccordion(openAccordion === 'security' ? '' : 'security')}
-              >
-                <span className="mono" style={{ fontSize: '0.82rem' }}>[ 03 ]</span>
-                <span className="accordion-title">
-                  <span className="pixel">{'{s}'}</span>ecurity desk
-                </span>
-                <span className="mono" style={{ fontSize: '0.82rem' }}>
-                  US-01 HOTLINE {openAccordion === 'security' ? '−' : '+'}
-                </span>
-              </button>
-              {openAccordion === 'security' && (
-                <div className="accordion-content">
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
-                    <form onSubmit={handleCreateTicket} className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--coral-ink)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div className="eyebrow" style={{ color: 'var(--coral-ink)' }}>[ LOG SUPPORT TICKET ]</div>
-                      <div className="field">
-                        <label>Subject</label>
-                        <input required value={ticketTopic} onChange={(e) => setTicketTopic(e.target.value)} placeholder="e.g. Disputed ownership or unclaimed laptop" />
-                      </div>
-                      <div className="field">
-                        <label>Details</label>
-                        <textarea required rows={3} value={ticketDetails} onChange={(e) => setTicketDetails(e.target.value)} placeholder="Include #UKH-LAF tag and location..." />
-                      </div>
-                      <button type="submit" className="niice-btn sm full" style={{ background: 'var(--dark)', color: 'var(--light)' }}>
-                        <span>Submit to Campus Security</span><span>▸</span>
-                      </button>
-                    </form>
-
-                    <div className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--coral-ink)' }}>
-                      <div className="eyebrow" style={{ color: 'var(--coral-ink)', marginBottom: 10 }}>
-                        <Phone size={12} style={{ verticalAlign: 'middle' }} /> [ SECURITY DESK A: +964 750 000 1200 ]
-                      </div>
-                      {tickets.length === 0 ? (
-                        <p style={{ fontSize: '0.88rem', color: 'var(--muted-light)' }}>No open security tickets.</p>
-                      ) : (
-                        tickets.slice(0, 4).map((t) => (
-                          <div key={t.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--stroke)', fontSize: '0.86rem' }}>
-                            <strong>{t.topic}</strong>
-                            <div style={{ color: 'var(--muted-light)' }}>{t.details}</div>
-                          </div>
-                        ))
-                      )}
+            {/* TAB 3: SECURITY DESK */}
+            {openAccordion === 'security' && (
+              <div>
+                <p className="tools-helper">
+                  Need help with a high-value item or ownership dispute? Contact Campus Security Desk A or submit a ticket below.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
+                  <form onSubmit={handleCreateTicket} className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div className="eyebrow" style={{ color: 'var(--coral-ink)' }}>[ LOG SUPPORT TICKET ]</div>
+                    <div className="field">
+                      <label>Subject</label>
+                      <input required value={ticketTopic} onChange={(e) => setTicketTopic(e.target.value)} placeholder="e.g. Disputed ownership or unclaimed laptop" />
                     </div>
+                    <div className="field">
+                      <label>Details</label>
+                      <textarea required rows={3} value={ticketDetails} onChange={(e) => setTicketDetails(e.target.value)} placeholder="Include #UKH-LAF tag and location..." />
+                    </div>
+                    <button type="submit" className="niice-btn sm full" style={{ background: 'var(--dark)', color: 'var(--light)' }}>
+                      <span>Submit to Campus Security</span><span>▸</span>
+                    </button>
+                  </form>
+
+                  <div className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
+                    <div className="eyebrow" style={{ color: 'var(--coral-ink)', marginBottom: 10 }}>
+                      <Phone size={12} style={{ verticalAlign: 'middle' }} /> [ SECURITY DESK A: +964 750 000 1200 ]
+                    </div>
+                    {tickets.length === 0 ? (
+                      <p style={{ fontSize: '0.88rem', color: 'var(--muted-light)' }}>No open security tickets.</p>
+                    ) : (
+                      tickets.slice(0, 4).map((t) => (
+                        <div key={t.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--stroke)', fontSize: '0.86rem' }}>
+                          <strong>{t.topic}</strong>
+                          <div style={{ color: 'var(--muted-light)' }}>{t.details}</div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* PIXEL EDGE: DARK -> LIGHT */}
-        <PixelDivider topColor="#353027" bottomColor="#fcf9f5" />
-
         {/* ==================== 4. EDITORIAL STATS BAND ==================== */}
-        <section className="stats-band">
-          <div>
-            <div className="stat-number">{stats.lost}</div>
+        <section className="stats-band" ref={statsRef}>
+          <div className="reveal" style={{ '--reveal-delay': '0ms' }}>
+            <div className="stat-number">{displayStats.lost}</div>
             <div className="stat-caption">[ Active Lost Items ]</div>
           </div>
-          <div>
-            <div className="stat-number">{stats.found}</div>
+          <div className="reveal" style={{ '--reveal-delay': '70ms' }}>
+            <div className="stat-number">{displayStats.found}</div>
             <div className="stat-caption">[ Found on Campus ]</div>
           </div>
-          <div>
-            <div className="stat-number">{stats.reunited}</div>
+          <div className="reveal" style={{ '--reveal-delay': '140ms' }}>
+            <div className="stat-number">{displayStats.reunited}</div>
             <div className="stat-caption">[ Safely Reunited ]</div>
           </div>
-          <div>
-            <div className="stat-number">{stats.members}</div>
+          <div className="reveal" style={{ '--reveal-delay': '210ms' }}>
+            <div className="stat-number">{displayStats.members}</div>
             <div className="stat-caption">[ UKH Members ]</div>
           </div>
         </section>
 
-        {/* PIXEL EDGE: LIGHT -> DARK FOOTER */}
-        <PixelDivider topColor="#fcf9f5" bottomColor="#353027" />
-
-        {/* ==================== 5. DARK ESPRESSO FOOTER ==================== */}
+        {/* ==================== 5. CLEAN FOOTER ==================== */}
         <footer className="site-footer">
-          <div className="footer-grid">
+          <div className="footer-grid reveal">
             <div style={{ gridColumn: 'span 4' }}>
               <div className="eyebrow" style={{ color: 'var(--muted-dark)', marginBottom: 10 }}>[ CAMPUS DESK ]</div>
               <p style={{ margin: 0, color: 'var(--muted-dark-30)', fontSize: '0.9rem' }}>
