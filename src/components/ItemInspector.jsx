@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import nikeCapImg from '../assets/nike-cap.jpg';
 import {
   X,
   Tag,
@@ -12,7 +13,11 @@ import {
   Send,
   Check,
   Trash2,
+  Pencil,
+  Sparkles,
 } from 'lucide-react';
+import { CAMPUS_BUILDINGS } from '../services/firestoreService';
+import { FALLBACK_ITEM_IMAGE, findPossibleMatches } from '../utils/imageUtils';
 
 function renderBarcodeBars(seed) {
   const bars = [];
@@ -26,6 +31,7 @@ function renderBarcodeBars(seed) {
 
 export default function ItemInspector({
   item,
+  allItems = [],
   usersById,
   claims,
   comments,
@@ -38,10 +44,25 @@ export default function ItemInspector({
   onAddComment,
   onOpenChat,
   onDeleteItem,
+  onUpdateItem,
+  onSelectItem,
 }) {
   const [showBarcode, setShowBarcode] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+
+  useEffect(() => {
+    setEditing(false);
+    if (item) {
+      setEditTitle(item.title || '');
+      setEditLocation(item.location || CAMPUS_BUILDINGS[0]);
+      setEditDesc(item.description || '');
+    }
+  }, [item]);
 
   useEffect(() => {
     if (!item) return undefined;
@@ -139,7 +160,15 @@ export default function ItemInspector({
                 </button>
               </div>
             ) : item.photo && !item.hidePhoto ? (
-              <img src={item.photo} alt={item.title} className="inspector-media-img" />
+              <img
+                src={item.photo.includes('nike-cap') ? nikeCapImg : item.photo}
+                alt={item.title}
+                className="inspector-media-img"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = FALLBACK_ITEM_IMAGE;
+                }}
+              />
             ) : (
               <div className="photo-withheld" style={{ minHeight: 220 }}>
                 <Lock size={28} />
@@ -149,14 +178,59 @@ export default function ItemInspector({
             )}
           </div>
 
-          <div>
-            <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', fontWeight: 500, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-              {item.title}
-            </h2>
-            <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--muted-light)', lineHeight: 1.55 }}>
-              {item.description}
-            </p>
-          </div>
+          {editing ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSubmitting(true);
+                try {
+                  await onUpdateItem(item.id, {
+                    title: editTitle,
+                    location: editLocation,
+                    description: editDesc,
+                  });
+                  setEditing(false);
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+            >
+              <div className="field">
+                <label>Title</label>
+                <input required value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+              </div>
+              <div className="field">
+                <label>Campus Building</label>
+                <select value={editLocation} onChange={(e) => setEditLocation(e.target.value)}>
+                  {CAMPUS_BUILDINGS.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Description</label>
+                <textarea required rows={3} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="niice-btn sm primary-cta" disabled={submitting}>
+                  <Check size={13} /> {submitting ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button type="button" className="niice-btn sm" onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div>
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', fontWeight: 500, letterSpacing: '-0.035em', lineHeight: 1.1 }}>
+                {item.title}
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--muted-light)', lineHeight: 1.55 }}>
+                {item.description}
+              </p>
+            </div>
+          )}
 
           {/* 4-Stage Stepper */}
           <div className="stepper">
@@ -188,13 +262,27 @@ export default function ItemInspector({
               <Copy size={13} /> Copy Tag
             </button>
             {isOwner && (
-              <button
-                className="niice-btn sm"
-                style={{ marginLeft: 'auto', background: 'var(--coral-bg)', color: 'var(--coral-ink)', borderColor: 'var(--coral-ink)' }}
-                onClick={() => onDeleteItem(item)}
-              >
-                <Trash2 size={13} /> Delete
-              </button>
+              <>
+                <button className="niice-btn sm" onClick={() => setEditing((prev) => !prev)}>
+                  <Pencil size={13} /> {editing ? 'Cancel' : 'Edit'}
+                </button>
+                {item.type === 'lost' && item.status !== 'reunited' && (
+                  <button
+                    className="niice-btn sm"
+                    style={{ background: 'var(--sage-bg)', color: 'var(--sage-ink)', borderColor: 'var(--sage-ink)' }}
+                    onClick={() => onUpdateItem(item.id, { status: 'reunited' })}
+                  >
+                    <Check size={13} /> Mark Reunited
+                  </button>
+                )}
+                <button
+                  className="niice-btn sm"
+                  style={{ marginLeft: 'auto', background: 'var(--coral-bg)', color: 'var(--coral-ink)', borderColor: 'var(--coral-ink)' }}
+                  onClick={() => onDeleteItem(item)}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              </>
             )}
           </div>
 
@@ -237,6 +325,36 @@ export default function ItemInspector({
               </button>
             )}
           </div>
+
+          {/* Possible Matches (Lost <-> Found Smart Engine) */}
+          {(() => {
+            const matches = findPossibleMatches(item, allItems);
+            if (matches.length === 0) return null;
+            return (
+              <div style={{ borderTop: '1px solid var(--stroke-dark)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Sparkles size={14} /> [ Possible Campus Matches ({matches.length}) ]
+                </div>
+                {matches.map(({ item: m, reasons }) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="surface-box"
+                    style={{ textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}
+                    onClick={() => onSelectItem && onSelectItem(m.id)}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{m.title}</div>
+                      <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--muted-light)', marginTop: 2 }}>
+                        #{m.tagID} · {reasons.join(' · ')}
+                      </div>
+                    </div>
+                    <span className="mono" style={{ fontSize: '0.78rem' }}>▸</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Sightings / Comments */}
           <div style={{ borderTop: '1px solid var(--stroke-dark)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>

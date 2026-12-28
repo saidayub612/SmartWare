@@ -1,9 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Menu, X, Database, Check, Send, Phone, Lock, Moon, Sun, ShieldCheck, MessageSquare } from 'lucide-react';
-import ItemInspector from './components/ItemInspector';
-import VerificationModal from './components/VerificationModal';
-import ReportDrawer from './components/ReportDrawer';
-import AccountDrawer from './components/AccountDrawer';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Menu, X, Database, Check, Send, Phone, Lock, Moon, Sun, ShieldCheck, MessageSquare, Bell } from 'lucide-react';
+import nikeCapImg from './assets/nike-cap.jpg';
+import { FALLBACK_ITEM_IMAGE } from './utils/imageUtils';
 import {
   CAMPUS_BUILDINGS,
   ITEM_CATEGORIES,
@@ -18,6 +16,7 @@ import {
   loginUser,
   toggleSavedItem,
   createItem,
+  updateItem,
   toggleItemBoost,
   deleteItem,
   addComment,
@@ -27,6 +26,14 @@ import {
   sendChatMessage,
   createSupportTicket,
 } from './services/firestoreService';
+
+const ItemInspector = lazy(() => import('./components/ItemInspector'));
+const VerificationModal = lazy(() => import('./components/VerificationModal'));
+const ReportDrawer = lazy(() => import('./components/ReportDrawer'));
+const AccountDrawer = lazy(() => import('./components/AccountDrawer'));
+
+const resolveItemPhoto = (photo) =>
+  photo && photo.includes('nike-cap') ? nikeCapImg : photo;
 
 function PixelDivider({ topColor, bottomColor }) {
   /* Crisp Swiss pixel-dithered transition edge inspired by niice.nl */
@@ -84,6 +91,7 @@ export default function App() {
   const [ticketDetails, setTicketDetails] = useState('');
 
   const [showMenu, setShowMenu] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
   const [showReportDrawer, setShowReportDrawer] = useState(false);
   const [showAccountDrawer, setShowAccountDrawer] = useState(false);
   const [toast, setToast] = useState('');
@@ -162,6 +170,42 @@ export default function App() {
   const myChats = currentUser ? chats.filter((c) => (c.participants || []).includes(currentUser.id)) : [];
   const activeChat = myChats.find((c) => c.id === activeChatId) || myChats[0] || null;
 
+  /* Live derived notifications for the signed-in user */
+  const myNotifications = useMemo(() => {
+    if (!currentUser) return [];
+    const list = [];
+    claims.forEach((c) => {
+      const it = items.find((i) => i.id === c.itemId);
+      if (!it) return;
+      if (it.authorId === currentUser.id && c.status === 'pending') {
+        const who = usersById[c.claimantId]?.name || 'A student';
+        list.push({
+          id: `claim-in-${c.id}`,
+          text: `${who} submitted a claim on "${it.title}"`,
+          action: () => { setVerifyItemId(it.id); setShowNotifs(false); },
+        });
+      } else if (c.claimantId === currentUser.id && c.status !== 'pending') {
+        list.push({
+          id: `claim-out-${c.id}`,
+          text: `Your claim on "${it.title}" was ${c.status}`,
+          action: () => { setVerifyItemId(it.id); setShowNotifs(false); },
+        });
+      }
+    });
+    comments.forEach((cm) => {
+      const it = items.find((i) => i.id === cm.itemId);
+      if (it && it.authorId === currentUser.id && cm.userId !== currentUser.id) {
+        const who = usersById[cm.userId]?.name || 'Someone';
+        list.push({
+          id: `comment-${cm.id}`,
+          text: `${who} left a sighting on "${it.title}"`,
+          action: () => { setSelectedItemId(it.id); setShowNotifs(false); },
+        });
+      }
+    });
+    return list.slice(0, 8);
+  }, [currentUser, claims, comments, items, usersById]);
+
   function triggerAccountSwitchAnimation(user) {
     if (!user) return;
     setSwitchingUser(user);
@@ -232,6 +276,11 @@ export default function App() {
     await deleteItem(item.id);
     setSelectedItemId(null);
     notify(`Deleted #${item.tagID}.`);
+  }
+
+  async function handleUpdateItem(itemId, updates) {
+    await updateItem(itemId, updates);
+    notify(updates.status === 'reunited' ? 'Marked as reunited!' : 'Report updated in Firestore.');
   }
 
   async function handleSubmitClaim({ itemId, proofDescription, secretAnswer }) {
@@ -513,6 +562,61 @@ export default function App() {
             </div>
 
             <div className="hero-nav-right">
+              <div style={{ position: 'relative' }}>
+                <button
+                  className="niice-btn sm"
+                  onClick={() => setShowNotifs((prev) => !prev)}
+                  aria-label="Notifications"
+                  title="Campus Alerts"
+                >
+                  <Bell size={14} />
+                  <span>{myNotifications.length}</span>
+                </button>
+                {showNotifs && (
+                  <div
+                    className="surface-box"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 8px)',
+                      width: 310,
+                      zIndex: 90,
+                      boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>
+                      [ LIVE ALERTS ({myNotifications.length}) ]
+                    </div>
+                    {myNotifications.length === 0 ? (
+                      <div style={{ fontSize: '0.84rem', color: 'var(--muted-light)' }}>
+                        All caught up. New claims and sightings appear here.
+                      </div>
+                    ) : (
+                      myNotifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={n.action}
+                          style={{
+                            textAlign: 'left',
+                            padding: '8px 10px',
+                            border: '1px solid var(--stroke-dark)',
+                            background: 'var(--light)',
+                            color: 'var(--dark)',
+                            fontSize: '0.83rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {n.text} ▸
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
               <button
                 className="niice-btn sm theme-toggle-btn"
                 onClick={() => {
@@ -523,6 +627,61 @@ export default function App() {
                 <MessageSquare size={14} />
                 <span>Friends Chat ({myChats.length})</span>
               </button>
+              <div style={{ position: 'relative' }}>
+                <button
+                  className="niice-btn sm"
+                  onClick={() => setShowNotifs((prev) => !prev)}
+                  aria-label="Notifications"
+                  title="Campus Alerts"
+                >
+                  <Bell size={14} />
+                  <span>{myNotifications.length}</span>
+                </button>
+                {showNotifs && (
+                  <div
+                    className="surface-box"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 8px)',
+                      width: 310,
+                      zIndex: 90,
+                      boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>
+                      [ LIVE ALERTS ({myNotifications.length}) ]
+                    </div>
+                    {myNotifications.length === 0 ? (
+                      <div style={{ fontSize: '0.84rem', color: 'var(--muted-light)' }}>
+                        All caught up. New claims and sightings appear here.
+                      </div>
+                    ) : (
+                      myNotifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={n.action}
+                          style={{
+                            textAlign: 'left',
+                            padding: '8px 10px',
+                            border: '1px solid var(--stroke-dark)',
+                            background: 'var(--light)',
+                            color: 'var(--dark)',
+                            fontSize: '0.83rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {n.text} ▸
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
               <button
                 className="niice-btn sm theme-toggle-btn"
                 onClick={() => setDarkMode((prev) => !prev)}
@@ -791,7 +950,14 @@ export default function App() {
                   >
                     <div className={`item-card-media ${item.photo?.includes('nike-cap') ? 'is-contain' : ''}`}>
                       {item.photo && !item.hidePhoto ? (
-                        <img src={item.photo} alt={item.title} />
+                        <img
+                          src={resolveItemPhoto(item.photo)}
+                          alt={item.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = FALLBACK_ITEM_IMAGE;
+                          }}
+                        />
                       ) : (
                         <div className="photo-withheld">
                           <Lock size={24} />
@@ -1120,8 +1286,10 @@ export default function App() {
       </div>
 
       {/* MODALS & DRAWERS */}
+      <Suspense fallback={null}>
       <ItemInspector
         item={selectedItem}
+        allItems={items}
         usersById={usersById}
         claims={claims}
         comments={comments}
@@ -1143,6 +1311,8 @@ export default function App() {
           scrollToSection('tools');
         }}
         onDeleteItem={handleDeleteItem}
+        onUpdateItem={handleUpdateItem}
+        onSelectItem={setSelectedItemId}
       />
 
       <VerificationModal
@@ -1184,6 +1354,7 @@ export default function App() {
         }}
         onCopyHash={handleCopy}
       />
+      </Suspense>
 
       {switchingUser && (
         <div className="account-switch-overlay" aria-live="polite">

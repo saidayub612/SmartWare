@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, ShieldCheck, Lock, Check, MessageSquare } from 'lucide-react';
+import { getItemSecret } from '../services/firestoreService';
 
 export default function VerificationModal({
   item,
@@ -13,7 +14,29 @@ export default function VerificationModal({
 }) {
   const [proofText, setProofText] = useState('');
   const [secretAnswer, setSecretAnswer] = useState('');
+  const [expectedSecret, setExpectedSecret] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const isOwner = Boolean(item && currentUser && item.authorId === currentUser.id);
+  const isSecurityAdmin = currentUser?.id === 'user-msnaz';
+
+  useEffect(() => {
+    if (!item || !(isOwner || isSecurityAdmin)) {
+      setExpectedSecret('');
+      return;
+    }
+    let active = true;
+    getItemSecret(item.id)
+      .then((secret) => {
+        if (active) setExpectedSecret(secret || item.secretAnswer || '');
+      })
+      .catch(() => {
+        if (active) setExpectedSecret(item.secretAnswer || '');
+      });
+    return () => {
+      active = false;
+    };
+  }, [item, isOwner, isSecurityAdmin]);
 
   useEffect(() => {
     if (!item) return undefined;
@@ -36,7 +59,6 @@ export default function VerificationModal({
 
   if (!item) return null;
 
-  const isOwner = currentUser && item.authorId === currentUser.id;
   const itemClaims = claims.filter((c) => c.itemId === item.id);
   const myClaim = currentUser ? itemClaims.find((c) => c.claimantId === currentUser.id) : null;
   const isPhotoWithheld = !item.photo || item.hidePhoto;
@@ -103,6 +125,12 @@ export default function VerificationModal({
             </div>
           ) : isOwner && item.type === 'found' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {expectedSecret && (
+                <div className="surface-box" style={{ background: 'var(--lilac-bg)', color: 'var(--lilac-ink)', borderColor: 'var(--lilac-ink)', fontSize: '0.84rem' }}>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>Your Private Expected Answer (visible only to you):</strong>
+                  {expectedSecret}
+                </div>
+              )}
               <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>
                 [ INCOMING CLAIMS ({itemClaims.length}) ]
               </div>
@@ -153,6 +181,11 @@ export default function VerificationModal({
               {myClaim && (
                 <div className="surface-box" style={{ background: 'var(--slate-bg)', color: 'var(--slate-ink)', borderColor: 'var(--slate-ink)', fontSize: '0.86rem' }}>
                   <strong>Your latest claim status:</strong> <span className="mono" style={{ textTransform: 'uppercase' }}>[{myClaim.status}]</span>
+                  {myClaim.status === 'pending' && (
+                    <div style={{ marginTop: 6 }}>
+                      Your proof is waiting for the finder to review. Duplicate submissions are paused until a decision is made.
+                    </div>
+                  )}
                   {myClaim.status === 'approved' && (
                     <button className="niice-btn sm full" style={{ marginTop: 10 }} onClick={() => onOpenChat(item.id)}>
                       <span>Open Handover Chat</span>
@@ -162,7 +195,8 @@ export default function VerificationModal({
                 </div>
               )}
 
-              <form onSubmit={handleClaimSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {myClaim?.status !== 'pending' && (
+                <form onSubmit={handleClaimSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {item.secretQuestion && (
                   <div className="field">
                     <label>Finder&apos;s Secret Question (Anti-Fraud R8)</label>
@@ -199,7 +233,8 @@ export default function VerificationModal({
                     <span>▸</span>
                   </button>
                 </div>
-              </form>
+                </form>
+              )}
             </div>
           ) : (
             <div className="surface-box" style={{ fontSize: '0.9rem', color: 'var(--muted-light)', lineHeight: 1.55 }}>

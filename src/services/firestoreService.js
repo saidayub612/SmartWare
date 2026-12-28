@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -229,14 +230,40 @@ export async function createItem({
     authorId,
     status: 'active',
     secretQuestion: (secretQuestion || '').trim(),
-    secretAnswer: (secretAnswer || '').trim(),
+    hasSecretAnswer: Boolean((secretAnswer || '').trim()),
     likedBy: [authorId],
     createdAtMs: Date.now(),
     createdAt: serverTimestamp(),
   };
 
-  await setDoc(doc(db, 'items', id), itemRecord);
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'items', id), itemRecord);
+  if ((secretAnswer || '').trim()) {
+    batch.set(doc(db, 'itemSecrets', id), {
+      itemId: id,
+      authorId,
+      secretAnswer: secretAnswer.trim(),
+      createdAtMs: Date.now(),
+    });
+  }
+  await batch.commit();
   return itemRecord;
+}
+
+export async function getItemSecret(itemId) {
+  const snap = await getDoc(doc(db, 'itemSecrets', itemId));
+  return snap.exists() ? snap.data().secretAnswer || '' : '';
+}
+
+export async function updateItem(itemId, updates) {
+  const allowed = {};
+  if (typeof updates.title === 'string' && updates.title.trim()) allowed.title = updates.title.trim();
+  if (typeof updates.description === 'string' && updates.description.trim()) allowed.description = updates.description.trim();
+  if (typeof updates.location === 'string' && updates.location.trim()) allowed.location = updates.location.trim();
+  if (typeof updates.category === 'string' && updates.category.trim()) allowed.category = updates.category.trim();
+  if (updates.status === 'active' || updates.status === 'reunited') allowed.status = updates.status;
+  if (Object.keys(allowed).length === 0) return;
+  await updateDoc(doc(db, 'items', itemId), allowed);
 }
 
 export async function toggleItemBoost(itemId, userId, isLiked) {
@@ -296,23 +323,24 @@ export async function reviewClaim({ claim, item, status }) {
       ? 'Ownership verified. Direct handover chat unlocked.'
       : 'Claim rejected by finder.';
 
-  await updateDoc(doc(db, 'claims', claim.id), {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'claims', claim.id), {
     status,
     adminNote: note,
   });
 
   if (status === 'approved') {
-    await updateDoc(doc(db, 'items', item.id), {
+    batch.update(doc(db, 'items', item.id), {
       status: 'reunited',
     });
 
-    await updateDoc(doc(db, 'users', item.authorId), {
+    batch.update(doc(db, 'users', item.authorId), {
       rewardPoints: increment(50),
       foundCount: increment(1),
     });
 
     const chatId = `chat-${item.id}-${claim.claimantId}`;
-    await setDoc(
+    batch.set(
       doc(db, 'chats', chatId),
       {
         id: chatId,
@@ -334,6 +362,8 @@ export async function reviewClaim({ claim, item, status }) {
       { merge: true },
     );
   }
+
+  await batch.commit();
 }
 
 /* ==================== DIRECT MESSAGES ==================== */

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Upload } from 'lucide-react';
 import { CAMPUS_BUILDINGS, ITEM_CATEGORIES } from '../services/firestoreService';
+import { compressImageFile } from '../utils/imageUtils';
 
 export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
   const [type, setType] = useState('lost');
@@ -11,6 +12,7 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
   const [secretQuestion, setSecretQuestion] = useState('');
   const [secretAnswer, setSecretAnswer] = useState('');
   const [photo, setPhoto] = useState('');
+  const [photoInfo, setPhotoInfo] = useState('');
   const [hidePhoto, setHidePhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -19,12 +21,17 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
 
   const isValuableNoPhoto = hidePhoto || category === 'Gold & Valuables';
 
-  function handleFileChange(e) {
+  async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPhoto(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    setError('');
+    try {
+      const { dataUrl, kb, width, height } = await compressImageFile(file);
+      setPhoto(dataUrl);
+      setPhotoInfo(`Compressed to ${kb} KB (${width}×${height})`);
+    } catch (err) {
+      setError(err.message || 'Could not process image.');
+    }
   }
 
   async function handleSubmit(e) {
@@ -185,7 +192,7 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
               <label>Item Photo (Optional)</label>
               <label className="niice-btn sm full" style={{ justifyContent: 'flex-start' }}>
                 <Upload size={14} />
-                {photo ? 'Photo attached (click to replace)' : 'Upload image from computer...'}
+                {photo ? `Photo ready — ${photoInfo || 'click to replace'}` : 'Upload image (auto-compressed for Firestore)...'}
                 <input type="file" accept="image/*" hidden onChange={handleFileChange} />
               </label>
               {photo && (
