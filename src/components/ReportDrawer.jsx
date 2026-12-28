@@ -11,10 +11,13 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
   const [secretQuestion, setSecretQuestion] = useState('');
   const [secretAnswer, setSecretAnswer] = useState('');
   const [photo, setPhoto] = useState('');
+  const [hidePhoto, setHidePhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
+
+  const isValuableNoPhoto = hidePhoto || category === 'Gold & Valuables';
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
@@ -39,7 +42,8 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
         category,
         location,
         description,
-        photo,
+        photo: isValuableNoPhoto ? '' : photo,
+        hidePhoto: isValuableNoPhoto,
         secretQuestion: type === 'found' ? secretQuestion : '',
         secretAnswer: type === 'found' ? secretAnswer : '',
       });
@@ -48,6 +52,7 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
       setSecretQuestion('');
       setSecretAnswer('');
       setPhoto('');
+      setHidePhoto(false);
       onClose();
     } catch (err) {
       setError(err.message || 'Could not save report to Firestore.');
@@ -156,20 +161,42 @@ export default function ReportDrawer({ isOpen, onClose, onSubmit }) {
           )}
 
           <div className="field">
-            <label>Item Photo (Optional)</label>
-            <label className="niice-btn sm full" style={{ justifyContent: 'flex-start' }}>
-              <Upload size={14} />
-              {photo ? 'Photo attached (click to replace)' : 'Upload image from computer...'}
-              <input type="file" accept="image/*" hidden onChange={handleFileChange} />
-            </label>
-            {photo && (
-              <img
-                src={photo}
-                alt="Preview"
-                style={{ width: '100%', height: 150, objectFit: 'cover', border: '1px solid var(--stroke-dark)', marginTop: 6 }}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={isValuableNoPhoto}
+                disabled={category === 'Gold & Valuables'}
+                onChange={(e) => {
+                  setHidePhoto(e.target.checked);
+                  if (e.target.checked) setPhoto('');
+                }}
               />
-            )}
+              <span>High-Value Privacy — Withhold Photo (Owner Must Describe)</span>
+            </label>
           </div>
+
+          {isValuableNoPhoto ? (
+            <div className="surface-box" style={{ background: 'var(--sand-bg)', borderColor: 'var(--sand-ink)', color: 'var(--sand-ink)', fontSize: '0.84rem' }}>
+              <div className="eyebrow" style={{ color: 'var(--sand-ink)', marginBottom: 4 }}>[ PHOTO WITHHELD — HIGH-VALUE ITEM ]</div>
+              No public image will be shown. Anyone claiming this item must accurately describe its appearance and unique details.
+            </div>
+          ) : (
+            <div className="field">
+              <label>Item Photo (Optional)</label>
+              <label className="niice-btn sm full" style={{ justifyContent: 'flex-start' }}>
+                <Upload size={14} />
+                {photo ? 'Photo attached (click to replace)' : 'Upload image from computer...'}
+                <input type="file" accept="image/*" hidden onChange={handleFileChange} />
+              </label>
+              {photo && (
+                <img
+                  src={photo}
+                  alt="Preview"
+                  style={{ width: '100%', height: 150, objectFit: 'cover', border: '1px solid var(--stroke-dark)', marginTop: 6 }}
+                />
+              )}
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 10 }}>
             <button

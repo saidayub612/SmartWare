@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   setDoc,
@@ -29,6 +30,7 @@ export const CAMPUS_BUILDINGS = [
 export const ITEM_CATEGORIES = [
   'Electronics',
   'Keys & Wallets',
+  'Gold & Valuables',
   'Books & Stationery',
   'Bags & Backpacks',
   'ID Cards & Documents',
@@ -199,6 +201,7 @@ export async function createItem({
   description,
   location,
   photo,
+  hidePhoto,
   authorId,
   secretQuestion,
   secretAnswer,
@@ -206,6 +209,7 @@ export async function createItem({
   const id = `item-${Date.now()}`;
   const tagID = `UKH-LAF-${Math.floor(1000 + Math.random() * 9000)}`;
   const now = new Date();
+  const isPhotoWithheld = Boolean(hidePhoto) || category === 'Gold & Valuables';
 
   const itemRecord = {
     id,
@@ -217,9 +221,11 @@ export async function createItem({
     location,
     date: now.toISOString().slice(0, 10),
     time: now.toTimeString().slice(0, 5),
-    photo:
-      photo ||
-      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=900&auto=format&fit=crop&q=80',
+    photo: isPhotoWithheld
+      ? ''
+      : photo ||
+        'https://images.unsplash.com/photo-1518770660439-4636190af475?w=900&auto=format&fit=crop&q=80',
+    hidePhoto: isPhotoWithheld,
     authorId,
     status: 'active',
     secretQuestion: (secretQuestion || '').trim(),
@@ -331,6 +337,27 @@ export async function reviewClaim({ claim, item, status }) {
 }
 
 /* ==================== DIRECT MESSAGES ==================== */
+
+export async function startDirectChat(currentUserId, friendUser) {
+  const pair = [currentUserId, friendUser.id].sort();
+  const chatId = `dm-${pair[0]}--${pair[1]}`;
+  const ref = doc(db, 'chats', chatId);
+  const existing = await getDoc(ref);
+  if (!existing.exists()) {
+    await setDoc(ref, {
+      id: chatId,
+      isDirect: true,
+      itemId: null,
+      itemTitle: 'Campus Friend Chat',
+      tagID: 'FRIENDS',
+      participants: pair,
+      messages: [],
+      updatedAtMs: Date.now(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  return chatId;
+}
 
 export async function sendChatMessage({ chatId, senderId, text }) {
   const ref = doc(db, 'chats', chatId);
@@ -456,6 +483,194 @@ export async function seedFirestoreData() {
   ];
 
   const items = [
+    {
+      id: 'item-cap-1',
+      type: 'lost',
+      tagID: 'UKH-LAF-9942',
+      title: 'Black Nike Cap with Metallic Gold Swoosh',
+      category: 'Accessories',
+      description:
+        'Lost my black Nike cap with the small metallic gold swoosh on the front left side. Left near the Sports Hall bleachers right after afternoon training.',
+      location: 'Sports Hall & Gymnasium',
+      date: '2026-12-28',
+      time: '16:15',
+      photo: '/items/nike-cap.jpg',
+      hidePhoto: false,
+      authorId: 'user-ayoub',
+      status: 'active',
+      secretQuestion: '',
+      secretAnswer: '',
+      likedBy: ['user-ayoub', 'user-dareen'],
+      createdAtMs: now - 3000,
+    },
+    {
+      id: 'item-uni-1',
+      type: 'found',
+      tagID: 'UKH-LAF-6104',
+      title: 'Apple 67W USB-C MacBook Charger & Cable',
+      category: 'Electronics',
+      description:
+        'Found plugged into the floor socket under desk row 2 in Computer Lab 3 after the Software Engineering lab.',
+      location: 'Computer Lab 3 (Engineering Block)',
+      date: '2026-12-28',
+      time: '13:40',
+      photo:
+        'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-zhima',
+      status: 'active',
+      secretQuestion: 'What color tape or sticker is wrapped near the USB-C connector end?',
+      secretAnswer: 'Small yellow tape strip',
+      likedBy: ['user-zhima'],
+      createdAtMs: now - 7000,
+    },
+    {
+      id: 'item-uni-2',
+      type: 'lost',
+      tagID: 'UKH-LAF-6218',
+      title: 'UKH Student ID Card on Navy Lanyard',
+      category: 'ID Cards & Documents',
+      description:
+        'Dropped my university ID card holder on a navy UKH lanyard somewhere between the Main Cafeteria counter and the outdoor courtyard tables.',
+      location: 'Main Cafeteria',
+      date: '2026-12-28',
+      time: '12:10',
+      photo:
+        'https://images.unsplash.com/photo-1578670812003-60745e2c2ea9?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-nasik',
+      status: 'active',
+      secretQuestion: '',
+      secretAnswer: '',
+      likedBy: ['user-nasik', 'user-msnaz'],
+      createdAtMs: now - 9000,
+    },
+    {
+      id: 'item-uni-3',
+      type: 'found',
+      tagID: 'UKH-LAF-6355',
+      title: 'Matte Black Insulated Water Bottle (750ml)',
+      category: 'Accessories',
+      description:
+        'Left on the front lecture desk in Auditorium Hall A after the morning algorithms seminar. Kept with the department receptionist.',
+      location: 'Auditorium Hall A',
+      date: '2026-12-27',
+      time: '11:30',
+      photo:
+        'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-dareen',
+      status: 'active',
+      secretQuestion: 'Which tech sticker is placed on the bottom half of the bottle?',
+      secretAnswer: 'GitHub Octocat sticker',
+      likedBy: ['user-dareen'],
+      createdAtMs: now - 12000,
+    },
+    {
+      id: 'item-uni-4',
+      type: 'lost',
+      tagID: 'UKH-LAF-6490',
+      title: 'Spiral Notebook — Calculus II & Exam Notes',
+      category: 'Books & Stationery',
+      description:
+        'A4 spiral-bound grid notebook containing full midterm review sheets and highlighted formulas. Left on the 2nd floor study tables.',
+      location: 'UKH Main Library (2nd Floor)',
+      date: '2026-12-27',
+      time: '16:50',
+      photo:
+        'https://images.unsplash.com/photo-1517842645767-c639042777db?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-ayoub',
+      status: 'active',
+      secretQuestion: '',
+      secretAnswer: '',
+      likedBy: ['user-ayoub', 'user-zhima'],
+      createdAtMs: now - 14000,
+    },
+    {
+      id: 'item-uni-5',
+      type: 'found',
+      tagID: 'UKH-LAF-6571',
+      title: 'SanDisk 128GB Dual USB-C Flash Drive',
+      category: 'Electronics',
+      description:
+        'Found still plugged into workstation #14 in Computer Lab 3. Safely ejected and handed to the lab supervisor.',
+      location: 'Computer Lab 3 (Engineering Block)',
+      date: '2026-12-26',
+      time: '15:05',
+      photo:
+        'https://images.unsplash.com/photo-1618410320928-25228d811631?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-msnaz',
+      status: 'active',
+      secretQuestion: 'What is the name of the top-level folder stored on the drive?',
+      secretAnswer: 'CSE301_Final_Project',
+      likedBy: ['user-msnaz'],
+      createdAtMs: now - 16000,
+    },
+    {
+      id: 'item-uni-6',
+      type: 'lost',
+      tagID: 'UKH-LAF-6629',
+      title: 'Black Frame Prescription Glasses in Hard Case',
+      category: 'Accessories',
+      description:
+        'Misplaced my matte black prescription glasses inside a grey hard-shell case on the Student Center Lounge coffee table.',
+      location: 'Student Center Lounge',
+      date: '2026-12-26',
+      time: '14:20',
+      photo:
+        'https://images.unsplash.com/photo-1574258495973-f010dfbb5371?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-zhima',
+      status: 'active',
+      secretQuestion: '',
+      secretAnswer: '',
+      likedBy: ['user-zhima', 'user-nasik'],
+      createdAtMs: now - 18000,
+    },
+    {
+      id: 'item-uni-7',
+      type: 'found',
+      tagID: 'UKH-LAF-6783',
+      title: 'Introduction to Algorithms (CLRS Hardcover Textbook)',
+      category: 'Books & Stationery',
+      description:
+        'Found left behind in study booth #5 on the 2nd floor of the Main Library with colorful sticky tabs along chapters 4–12.',
+      location: 'UKH Main Library (2nd Floor)',
+      date: '2026-12-25',
+      time: '17:30',
+      photo:
+        'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=900&auto=format&fit=crop&q=80',
+      hidePhoto: false,
+      authorId: 'user-dareen',
+      status: 'active',
+      secretQuestion: 'What name or student ID is written on the inside front cover?',
+      secretAnswer: 'Written in blue ink inside cover',
+      likedBy: ['user-dareen', 'user-ayoub'],
+      createdAtMs: now - 19000,
+    },
+    {
+      id: 'item-gold-1',
+      type: 'found',
+      tagID: 'UKH-LAF-9901',
+      title: 'Gold Item — High-Value (Owner Must Describe)',
+      category: 'Gold & Valuables',
+      description:
+        'A valuable gold item was found on campus and safely secured at Campus Security Desk A. No photo is displayed to protect against false claims — the rightful owner must accurately describe the item to claim it.',
+      location: 'UKH Main Library (2nd Floor)',
+      date: '2026-12-28',
+      time: '15:20',
+      photo: '',
+      hidePhoto: true,
+      authorId: 'user-msnaz',
+      status: 'active',
+      secretQuestion:
+        'Describe the exact gold piece (type, design, karat/color, unique engraving, clasp, or approximate weight) and where you lost it.',
+      secretAnswer: 'Verified privately against secured gold item at Security Desk A',
+      likedBy: ['user-msnaz', 'user-ayoub'],
+      createdAtMs: now - 5000,
+    },
     {
       id: 'item-1',
       type: 'lost',

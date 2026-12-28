@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Menu, X, Database, Check, Send, Phone } from 'lucide-react';
+import { Menu, X, Database, Check, Send, Phone, Lock, Moon, Sun, ShieldCheck, MessageSquare } from 'lucide-react';
 import ItemInspector from './components/ItemInspector';
+import VerificationModal from './components/VerificationModal';
 import ReportDrawer from './components/ReportDrawer';
 import AccountDrawer from './components/AccountDrawer';
 import {
@@ -22,6 +23,7 @@ import {
   addComment,
   submitClaim,
   reviewClaim,
+  startDirectChat,
   sendChatMessage,
   createSupportTicket,
 } from './services/firestoreService';
@@ -71,6 +73,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedItemId, setSelectedItemId] = useState(null);
+  const [verifyItemId, setVerifyItemId] = useState(null);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('ukh_laf_theme') === 'dark');
+  const [showTopChat, setShowTopChat] = useState(false);
+  const [switchingUser, setSwitchingUser] = useState(null);
   const [openAccordion, setOpenAccordion] = useState('claims');
   const [activeChatId, setActiveChatId] = useState(null);
   const [chatInput, setChatInput] = useState('');
@@ -145,9 +151,38 @@ export default function App() {
     });
   }, [items, typeFilter, selectedBuilding, selectedCategory, searchQuery]);
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+    localStorage.setItem('ukh_laf_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
   const selectedItem = items.find((i) => i.id === selectedItemId) || null;
+  const verifyItem = items.find((i) => i.id === verifyItemId) || null;
+  const campusFriends = currentUser ? users.filter((u) => u.id !== currentUser.id) : [];
   const myChats = currentUser ? chats.filter((c) => (c.participants || []).includes(currentUser.id)) : [];
   const activeChat = myChats.find((c) => c.id === activeChatId) || myChats[0] || null;
+
+  function triggerAccountSwitchAnimation(user) {
+    if (!user) return;
+    setSwitchingUser(user);
+    clearTimeout(window._lafSwitchTimer);
+    window._lafSwitchTimer = setTimeout(() => setSwitchingUser(null), 1300);
+  }
+
+  async function handleStartFriendChat(friend) {
+    if (!currentUser) {
+      setShowAccountDrawer(true);
+      return;
+    }
+    try {
+      const chatId = await startDirectChat(currentUser.id, friend);
+      setActiveChatId(chatId);
+      setShowTopChat(true);
+      notify(`Chatting with ${friend.name}`);
+    } catch (err) {
+      notify(err.message || 'Could not start friend chat.');
+    }
+  }
 
   function scrollToSection(id) {
     setShowMenu(false);
@@ -237,6 +272,7 @@ export default function App() {
     const created = await registerUser(form);
     setCurrentUserId(created.id);
     localStorage.setItem('ukh_laf_uid', created.id);
+    triggerAccountSwitchAnimation(created);
     notify(`Welcome, ${created.name}.`);
   }
 
@@ -244,11 +280,12 @@ export default function App() {
     const u = await loginUser(id, pass, users);
     setCurrentUserId(u.id);
     localStorage.setItem('ukh_laf_uid', u.id);
+    triggerAccountSwitchAnimation(u);
     notify(`Signed in as ${u.name}.`);
   }
 
   function handleCopy(text) {
-    navigator.clipboard?.writeText(text).catch(() => {});
+    navigator.clipboard?.writeText(text).catch(() => { });
     notify(`Copied ${text}`);
   }
 
@@ -410,7 +447,7 @@ export default function App() {
       <div className="scroll-progress" aria-hidden="true" />
       {/* PERSISTENT RIGHT-EDGE MENU RAIL */}
       <div className="menu-rail" onClick={() => setShowMenu(true)} role="button" tabIndex={0} aria-label="Open menu">
-        <Menu size={20} color="#0f172a" />
+        <Menu size={20} />
         <span className="menu-rail-label">MENU</span>
         <div className="menu-rail-stripes">
           <div className="menu-rail-stripe" style={{ background: 'var(--coral-bg)' }} />
@@ -471,18 +508,56 @@ export default function App() {
         <section className="hero-section">
           <header className="hero-nav">
             <div className="hero-wordmark" onClick={() => { setTypeFilter('all'); setSelectedBuilding('All'); }}>
-              lostandfound
+              <img src="/logo.svg" alt="lostandfound logo" className="brand-logo" />
+              <span>lostandfound</span>
             </div>
 
             <div className="hero-nav-right">
-              <button className="niice-btn sm" onClick={() => setShowAccountDrawer(true)}>
-                {currentUser ? `@${currentUser.username}` : 'Account'} ▸
+              <button
+                className="niice-btn sm theme-toggle-btn"
+                onClick={() => {
+                  setShowTopChat((prev) => !prev);
+                  scrollToSection('friends-chat');
+                }}
+              >
+                <MessageSquare size={14} />
+                <span>Friends Chat ({myChats.length})</span>
+              </button>
+              <button
+                className="niice-btn sm theme-toggle-btn"
+                onClick={() => setDarkMode((prev) => !prev)}
+                aria-label="Toggle dark mode"
+                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                {darkMode ? <Sun size={14} /> : <Moon size={14} />}
+                <span>{darkMode ? 'Light' : 'Dark'}</span>
+              </button>
+              <button className="niice-btn sm account-pill-btn" onClick={() => setShowAccountDrawer(true)}>
+                {currentUser && (
+                  <img src={currentUser.avatar} alt="" className="nav-avatar" />
+                )}
+                <span>{currentUser ? `@${currentUser.username}` : 'Account'}</span>
+                <span>▸</span>
               </button>
             </div>
           </header>
 
           <div className="hero-main">
+            <div className="hero-emblem-col" aria-hidden="true">
+              <img src="/logo.svg" alt="" className="hero-emblem-img" />
+            </div>
             <div className="hero-headline-col">
+              {currentUser && (
+                <div key={currentUser.id} className="welcome-bar">
+                  <img src={currentUser.avatar} alt={currentUser.name} className="welcome-avatar" />
+                  <div className="welcome-text">
+                    <strong>Welcome back, {currentUser.name}</strong>
+                    <span className="mono">
+                      @{currentUser.username} · {currentUser.role} · {currentUser.rewardPoints || 0} karma pts
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="eyebrow" style={{ color: 'var(--muted-dark)' }}>
                 [ UNIVERSITY OF KURDISTAN HEWLER — SMARTWARE ]
               </div>
@@ -509,6 +584,101 @@ export default function App() {
               </div>
             </div>
           </div>
+        </section>
+
+        {/* ==================== 1B. TOP CAMPUS FRIENDS CHAT BAR ==================== */}
+        <section id="friends-chat" className="top-friends-section">
+          <div className="top-friends-header">
+            <div>
+              <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>
+                [ CAMPUS FRIENDS &amp; HANDOVER CHAT ]
+              </div>
+              <div className="friends-strip" style={{ marginTop: 8 }}>
+                {campusFriends.map((friend) => (
+                  <button
+                    key={friend.id}
+                    type="button"
+                    className="friend-chip"
+                    onClick={() => handleStartFriendChat(friend)}
+                  >
+                    <img src={friend.avatar} alt={friend.name} className="friend-chip-avatar" />
+                    <span>{friend.name.split(' ')[0]}</span>
+                    <MessageSquare size={12} />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="niice-btn sm"
+              onClick={() => setShowTopChat((prev) => !prev)}
+            >
+              <span>{showTopChat ? 'Hide Chat' : `Open Chat (${myChats.length})`}</span>
+              <span>{showTopChat ? '×' : '▸'}</span>
+            </button>
+          </div>
+
+          {showTopChat && (
+            <div className="top-chat-panel">
+              {myChats.length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--muted-light)', fontSize: '0.9rem' }}>
+                  Click any campus friend above to start a live chat!
+                </p>
+              ) : (
+                <div className="chat-grid">
+                  <div style={{ borderRight: '1px solid var(--stroke-dark)' }}>
+                    {myChats.map((ch) => {
+                      const peerId = (ch.participants || []).find((id) => id !== currentUser?.id);
+                      const peer = usersById[peerId] || { name: 'UKH Member' };
+                      return (
+                        <button
+                          key={ch.id}
+                          className={`chat-thread-btn ${activeChat?.id === ch.id ? 'is-active' : ''}`}
+                          onClick={() => setActiveChatId(ch.id)}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {peer.avatar && <img src={peer.avatar} alt="" className="nav-avatar" />}
+                            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{peer.name}</div>
+                          </div>
+                          <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-light)', marginTop: 4 }}>
+                            {ch.isDirect ? '[ FRIENDS DM ]' : `#${ch.tagID} · ${ch.itemTitle}`}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {activeChat && (
+                    <div style={{ display: 'flex', flexDirection: 'column', height: 320 }}>
+                      <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {(activeChat.messages || []).length === 0 ? (
+                          <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--muted-light)', fontSize: '0.86rem' }}>
+                            Start the conversation below — messages sync live across accounts.
+                          </div>
+                        ) : (
+                          (activeChat.messages || []).map((m) => (
+                            <div key={m.id} className={`bubble ${m.senderId === currentUser?.id ? 'bubble-me' : 'bubble-them'}`}>
+                              {m.text}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                      <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--stroke-dark)' }}>
+                        <input
+                          style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--stroke-dark)', background: 'var(--surface)', color: 'var(--dark)', fontSize: '0.88rem', outline: 'none' }}
+                          value={chatInput}
+                          onChange={(e) => setChatInput(e.target.value)}
+                          placeholder="Write a message to your friend..."
+                        />
+                        <button type="submit" className="niice-btn sm primary-cta">
+                          <Send size={13} /> Send
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* ==================== 2. EDITORIAL REPORT GRID ==================== */}
@@ -613,14 +783,22 @@ export default function App() {
                 return (
                   <article
                     key={item.id}
-                    className={`item-card reveal ${idx === 0 && filteredItems.length >= 3 ? 'featured' : ''}`}
+                    className="item-card reveal"
                     style={{ '--reveal-delay': `${Math.min(idx % 6, 5) * 60}ms` }}
                     onPointerMove={handleCardPointerMove}
                     onPointerLeave={handleCardPointerLeave}
                     onClick={() => setSelectedItemId(item.id)}
                   >
-                    <div className="item-card-media">
-                      <img src={item.photo} alt={item.title} />
+                    <div className={`item-card-media ${item.photo?.includes('nike-cap') ? 'is-contain' : ''}`}>
+                      {item.photo && !item.hidePhoto ? (
+                        <img src={item.photo} alt={item.title} />
+                      ) : (
+                        <div className="photo-withheld">
+                          <Lock size={24} />
+                          <div className="eyebrow">[ PHOTO WITHHELD · HIGH-VALUE ]</div>
+                          <p>Owner must describe exact details to claim</p>
+                        </div>
+                      )}
                       <span className={`corner-badge ${badgeClass}`}>{badgeText}</span>
                       <span className="tag-badge">#{item.tagID}</span>
                     </div>
@@ -637,17 +815,28 @@ export default function App() {
                           {(item.likedBy || []).length} BOOST
                         </span>
                       </div>
-                      <button
-                        className="niice-btn sm full"
-                        style={{ marginTop: 6 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedItemId(item.id);
-                        }}
-                      >
-                        <span>Inspect &amp; Verify</span>
-                        <span>▸</span>
-                      </button>
+                      <div className="card-action-row">
+                        <button
+                          className="niice-btn sm full"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedItemId(item.id);
+                          }}
+                        >
+                          <span>Inspect</span>
+                          <span>▸</span>
+                        </button>
+                        <button
+                          className="niice-btn sm full verify-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setVerifyItemId(item.id);
+                          }}
+                        >
+                          <span><ShieldCheck size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Verify</span>
+                          <span>▸</span>
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -683,7 +872,7 @@ export default function App() {
               className={`tools-tab tab-sage ${openAccordion === 'chat' ? 'active' : ''}`}
               onClick={() => setOpenAccordion('chat')}
             >
-              <span>Handover Chat</span>
+              <span>Friends &amp; Handover Chat</span>
               <span className="tools-tab-badge">{myChats.length} threads</span>
             </button>
             <button
@@ -714,7 +903,7 @@ export default function App() {
                       const claimant = usersById[claim.claimantId] || { name: 'Student' };
                       const canReview = currentUser && it && it.authorId === currentUser.id;
                       return (
-                        <div key={claim.id} className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
+                        <div key={claim.id} className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
                             <strong>{it?.title || 'Found Item'}</strong>
                             <span className="mono" style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>[{claim.status}]</span>
@@ -745,15 +934,39 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 2: HANDOVER CHAT */}
+            {/* TAB 2: FRIENDS & HANDOVER CHAT */}
             {openAccordion === 'chat' && (
               <div>
                 <p className="tools-helper">
-                  Coordinate campus pickup directly with the finder or owner once a claim is approved.
+                  Message your campus friends directly or coordinate item pickup once a claim is approved.
                 </p>
+
+                {/* Quick Campus Friends Strip */}
+                {campusFriends.length > 0 && (
+                  <div className="friends-strip-wrap">
+                    <div className="eyebrow" style={{ color: 'var(--muted-light)', marginBottom: 8 }}>
+                      [ MESSAGE A CAMPUS FRIEND ]
+                    </div>
+                    <div className="friends-strip">
+                      {campusFriends.map((friend) => (
+                        <button
+                          key={friend.id}
+                          type="button"
+                          className="friend-chip"
+                          onClick={() => handleStartFriendChat(friend)}
+                        >
+                          <img src={friend.avatar} alt={friend.name} className="friend-chip-avatar" />
+                          <span>{friend.name.split(' ')[0]}</span>
+                          <MessageSquare size={12} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {myChats.length === 0 ? (
                   <p style={{ margin: 0, color: 'var(--muted-light)' }}>
-                    No active chats yet. Handover chat unlocks automatically when a finder approves a claim.
+                    No active chats yet. Click any campus friend above to start chatting, or approve a claim to unlock handover chat.
                   </p>
                 ) : (
                   <div className="chat-grid">
@@ -764,20 +977,15 @@ export default function App() {
                         return (
                           <button
                             key={ch.id}
-                            style={{
-                              width: '100%',
-                              textAlign: 'left',
-                              padding: '12px 14px',
-                              border: 'none',
-                              borderBottom: '1px solid var(--stroke)',
-                              background: activeChat?.id === ch.id ? 'var(--sage-bg)' : 'transparent',
-                              cursor: 'pointer',
-                            }}
+                            className={`chat-thread-btn ${activeChat?.id === ch.id ? 'is-active' : ''}`}
                             onClick={() => setActiveChatId(ch.id)}
                           >
-                            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{peer.name}</div>
-                            <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-light)' }}>
-                              #{ch.tagID} · {ch.itemTitle}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              {peer.avatar && <img src={peer.avatar} alt="" className="nav-avatar" />}
+                              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{peer.name}</div>
+                            </div>
+                            <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-light)', marginTop: 4 }}>
+                              {ch.isDirect ? '[ FRIENDS DM ]' : `#${ch.tagID} · ${ch.itemTitle}`}
                             </div>
                           </button>
                         );
@@ -786,11 +994,17 @@ export default function App() {
                     {activeChat && (
                       <div style={{ display: 'flex', flexDirection: 'column', height: 340 }}>
                         <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          {(activeChat.messages || []).map((m) => (
-                            <div key={m.id} className={`bubble ${m.senderId === currentUser?.id ? 'bubble-me' : 'bubble-them'}`}>
-                              {m.text}
+                          {(activeChat.messages || []).length === 0 ? (
+                            <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--muted-light)', fontSize: '0.86rem' }}>
+                              Start the conversation below — messages sync live across accounts.
                             </div>
-                          ))}
+                          ) : (
+                            (activeChat.messages || []).map((m) => (
+                              <div key={m.id} className={`bubble ${m.senderId === currentUser?.id ? 'bubble-me' : 'bubble-them'}`}>
+                                {m.text}
+                              </div>
+                            ))
+                          )}
                         </div>
                         <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--stroke-dark)' }}>
                           <input
@@ -817,7 +1031,7 @@ export default function App() {
                   Need help with a high-value item or ownership dispute? Contact Campus Security Desk A or submit a ticket below.
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
-                  <form onSubmit={handleCreateTicket} className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <form onSubmit={handleCreateTicket} className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--stroke-dark)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div className="eyebrow" style={{ color: 'var(--coral-ink)' }}>[ LOG SUPPORT TICKET ]</div>
                     <div className="field">
                       <label>Subject</label>
@@ -832,7 +1046,7 @@ export default function App() {
                     </button>
                   </form>
 
-                  <div className="surface-box" style={{ background: '#fff', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
+                  <div className="surface-box" style={{ background: 'var(--light)', color: 'var(--dark)', borderColor: 'var(--stroke-dark)' }}>
                     <div className="eyebrow" style={{ color: 'var(--coral-ink)', marginBottom: 10 }}>
                       <Phone size={12} style={{ verticalAlign: 'middle' }} /> [ SECURITY DESK A: +964 750 000 1200 ]
                     </div>
@@ -905,7 +1119,7 @@ export default function App() {
         </footer>
       </div>
 
-      {/* DRAWERS */}
+      {/* MODALS & DRAWERS */}
       <ItemInspector
         item={selectedItem}
         usersById={usersById}
@@ -916,8 +1130,10 @@ export default function App() {
         onBoost={handleBoost}
         onSave={handleSave}
         onCopyTag={(tag) => handleCopy(`#${tag}`)}
-        onSubmitClaim={handleSubmitClaim}
-        onReviewClaim={handleReviewClaim}
+        onOpenVerify={(itemId) => {
+          setSelectedItemId(null);
+          setVerifyItemId(itemId);
+        }}
         onAddComment={handleAddComment}
         onOpenChat={(itemId) => {
           const match = chats.find((c) => c.itemId === itemId);
@@ -927,6 +1143,23 @@ export default function App() {
           scrollToSection('tools');
         }}
         onDeleteItem={handleDeleteItem}
+      />
+
+      <VerificationModal
+        item={verifyItem}
+        usersById={usersById}
+        claims={claims}
+        currentUser={currentUser}
+        onClose={() => setVerifyItemId(null)}
+        onSubmitClaim={handleSubmitClaim}
+        onReviewClaim={handleReviewClaim}
+        onOpenChat={(itemId) => {
+          const match = chats.find((c) => c.itemId === itemId);
+          if (match) setActiveChatId(match.id);
+          setVerifyItemId(null);
+          setOpenAccordion('chat');
+          scrollToSection('tools');
+        }}
       />
 
       <ReportDrawer
@@ -945,10 +1178,26 @@ export default function App() {
         onSwitchUser={(u) => {
           setCurrentUserId(u.id);
           localStorage.setItem('ukh_laf_uid', u.id);
-          notify(`Switched to ${u.name}.`);
+          setShowAccountDrawer(false);
+          triggerAccountSwitchAnimation(u);
+          notify(`Welcome back, ${u.name}!`);
         }}
         onCopyHash={handleCopy}
       />
+
+      {switchingUser && (
+        <div className="account-switch-overlay" aria-live="polite">
+          <div className="account-switch-card">
+            <img src={switchingUser.avatar} alt={switchingUser.name} className="account-switch-avatar" />
+            <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>[ ACCOUNT SWITCHED ]</div>
+            <div className="account-switch-title">Welcome back, {switchingUser.name}</div>
+            <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--muted-light)' }}>
+              @{switchingUser.username} · {switchingUser.role}
+            </div>
+            <div className="account-switch-bar" />
+          </div>
+        </div>
+      )}
 
       {toast && <div className="toast">[ {toast} ]</div>}
     </>

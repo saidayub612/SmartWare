@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Tag,
@@ -7,6 +7,7 @@ import {
   Bookmark,
   Copy,
   ShieldCheck,
+  Lock,
   MessageSquare,
   Send,
   Check,
@@ -33,18 +34,33 @@ export default function ItemInspector({
   onBoost,
   onSave,
   onCopyTag,
-  onSubmitClaim,
-  onReviewClaim,
+  onOpenVerify,
   onAddComment,
   onOpenChat,
   onDeleteItem,
 }) {
   const [showBarcode, setShowBarcode] = useState(false);
-  const [showClaimForm, setShowClaimForm] = useState(false);
-  const [proofText, setProofText] = useState('');
-  const [secretAnswer, setSecretAnswer] = useState('');
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!item) return undefined;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [item, onClose]);
 
   if (!item) return null;
 
@@ -68,24 +84,6 @@ export default function ItemInspector({
         : 'badge-found';
   const badgeText = item.status === 'reunited' ? 'Reunited' : item.type === 'lost' ? 'Lost' : 'Found';
 
-  async function handleClaimSubmit(e) {
-    e.preventDefault();
-    if (!proofText.trim()) return;
-    setSubmitting(true);
-    try {
-      await onSubmitClaim({
-        itemId: item.id,
-        proofDescription: proofText,
-        secretAnswer,
-      });
-      setProofText('');
-      setSecretAnswer('');
-      setShowClaimForm(false);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleCommentSubmit(e) {
     e.preventDefault();
     if (!commentText.trim()) return;
@@ -99,8 +97,8 @@ export default function ItemInspector({
   }
 
   return (
-    <div className="drawer-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="drawer-panel">
+    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-label={item.title}>
+      <div className="modal-panel">
         <div className="drawer-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={`corner-badge ${badgeClass}`} style={{ position: 'static' }}>
@@ -124,11 +122,11 @@ export default function ItemInspector({
           </div>
         </div>
 
-        <div className="drawer-body">
+        <div className="modal-body">
           {/* Photo or Barcode */}
-          <div style={{ border: '1px solid var(--stroke-dark)', aspectRatio: '16 / 10', overflow: 'hidden', background: 'var(--stroke)' }}>
+          <div className="inspector-media">
             {showBarcode ? (
-              <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 18, background: 'var(--light)' }}>
+              <div style={{ width: '100%', minHeight: 220, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 18, background: 'var(--light)' }}>
                 <div className="eyebrow" style={{ color: 'var(--muted-light)' }}>[ UKH TRACKING TAG ]</div>
                 <div className="barcode-card">
                   <div className="barcode-bars">{renderBarcodeBars(item.tagID)}</div>
@@ -140,8 +138,14 @@ export default function ItemInspector({
                   <Copy size={12} /> Copy Tag ▸
                 </button>
               </div>
+            ) : item.photo && !item.hidePhoto ? (
+              <img src={item.photo} alt={item.title} className="inspector-media-img" />
             ) : (
-              <img src={item.photo} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              <div className="photo-withheld" style={{ minHeight: 220 }}>
+                <Lock size={28} />
+                <div className="eyebrow">[ PHOTO WITHHELD · HIGH-VALUE ITEM ]</div>
+                <p>No image shown to prevent false claims. The owner must describe the item in detail to verify ownership.</p>
+              </div>
             )}
           </div>
 
@@ -206,12 +210,11 @@ export default function ItemInspector({
             <span>{author.name} <span className="mono" style={{ color: 'var(--muted-light)' }}>@{author.username}</span></span>
           </div>
 
-          {/* Claims / Ownership Verification */}
+          {/* Separate Verification Popup Trigger */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <ShieldCheck size={14} /> [ Ownership Verification ]
             </div>
-
             {item.status === 'reunited' ? (
               <div className="surface-box" style={{ background: 'var(--sage-bg)', color: 'var(--sage-ink)', borderColor: 'var(--sage-ink)' }}>
                 <div style={{ fontWeight: 500, marginBottom: 10 }}>Verified and reunited with owner.</div>
@@ -220,91 +223,18 @@ export default function ItemInspector({
                   <span>▸</span>
                 </button>
               </div>
-            ) : isOwner && item.type === 'found' ? (
-              itemClaims.length === 0 ? (
-                <div style={{ fontSize: '0.88rem', color: 'var(--muted-light)' }}>
-                  No claims yet. When a student submits ownership proof, you can approve or reject it here.
-                </div>
-              ) : (
-                itemClaims.map((claim) => {
-                  const claimant = usersById[claim.claimantId] || { name: 'UKH Student' };
-                  return (
-                    <div key={claim.id} className="surface-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong>{claimant.name}</strong>
-                        <span className="mono" style={{ fontSize: '0.72rem', textTransform: 'uppercase' }}>
-                          [ {claim.status} ]
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '0.86rem', color: 'var(--muted-light)' }}>
-                        <strong>Proof:</strong> {claim.proofDescription}
-                      </div>
-                      {claim.secretAnswer && (
-                        <div style={{ fontSize: '0.86rem', background: 'var(--lilac-bg)', color: 'var(--lilac-ink)', padding: '6px 8px' }}>
-                          <strong>Secret Answer:</strong> {claim.secretAnswer}
-                        </div>
-                      )}
-                      {claim.status === 'pending' && (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                          <button className="niice-btn sm" style={{ background: 'var(--sage-bg)', color: 'var(--sage-ink)' }} onClick={() => onReviewClaim(claim, item, 'approved')}>
-                            <Check size={13} /> Approve (+50)
-                          </button>
-                          <button className="niice-btn sm" onClick={() => onReviewClaim(claim, item, 'rejected')}>
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )
-            ) : item.type === 'found' ? (
-              showClaimForm ? (
-                <form onSubmit={handleClaimSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {item.secretQuestion && (
-                    <div className="field">
-                      <label>Finder&apos;s Secret Question (Anti-Fraud R8)</label>
-                      <div style={{ padding: '8px 10px', background: 'var(--lilac-bg)', color: 'var(--lilac-ink)', fontSize: '0.88rem' }}>
-                        {item.secretQuestion}
-                      </div>
-                      <input
-                        required
-                        value={secretAnswer}
-                        onChange={(e) => setSecretAnswer(e.target.value)}
-                        placeholder="Type the private detail only the owner knows..."
-                      />
-                    </div>
-                  )}
-                  <div className="field">
-                    <label>Additional Proof of Ownership</label>
-                    <textarea
-                      required
-                      rows={3}
-                      value={proofText}
-                      onChange={(e) => setProofText(e.target.value)}
-                      placeholder="Describe unique marks, contents, or purchase proof..."
-                    />
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="submit" className="niice-btn sm" style={{ flex: 1, background: 'var(--dark)', color: 'var(--light)' }} disabled={submitting}>
-                      <span>{submitting ? 'Submitting...' : 'Submit Claim'}</span>
-                      <span>▸</span>
-                    </button>
-                    <button type="button" className="niice-btn sm" onClick={() => setShowClaimForm(false)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button className="niice-btn full" onClick={() => setShowClaimForm(true)}>
-                  <span>Claim This Item (Verify Proof)</span>
-                  <span>▸</span>
-                </button>
-              )
             ) : (
-              <div style={{ fontSize: '0.86rem', color: 'var(--muted-light)' }}>
-                Lost-item report. Leave a sighting note below if you spotted it on campus.
-              </div>
+              <button
+                className="niice-btn primary-cta full"
+                onClick={() => onOpenVerify(item.id)}
+              >
+                <span>
+                  {isOwner && item.type === 'found'
+                    ? `Open Verification Popup (${itemClaims.length} claims)`
+                    : 'Open Verification Popup'}
+                </span>
+                <span>▸</span>
+              </button>
             )}
           </div>
 
@@ -326,7 +256,7 @@ export default function ItemInspector({
             })}
             <form onSubmit={handleCommentSubmit} style={{ display: 'flex', gap: 8 }}>
               <input
-                style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--stroke-dark)', background: '#fff', fontSize: '0.88rem', outline: 'none' }}
+                style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--stroke-dark)', background: 'var(--surface)', color: 'var(--dark)', fontSize: '0.88rem', outline: 'none' }}
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Add a sighting or helpful tip..."

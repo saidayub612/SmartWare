@@ -74,24 +74,24 @@ export default function AccountDrawer({
 
         <div className="drawer-body">
           {currentUser && (
-            <div className="surface-box" style={{ background: 'var(--dark)', color: 'var(--light)', borderColor: 'var(--dark)' }}>
+            <div className="surface-box" style={{ background: '#0f172a', color: '#f8fafc', borderColor: 'var(--stroke-dark)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <img className="avatar-circle" style={{ width: 46, height: 46 }} src={currentUser.avatar} alt="" />
                 <div>
-                  <div style={{ fontWeight: 500, fontSize: '1.05rem' }}>{currentUser.name}</div>
-                  <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--coral-bg)' }}>
+                  <div style={{ fontWeight: 500, fontSize: '1.05rem', color: '#f8fafc' }}>{currentUser.name}</div>
+                  <div className="mono" style={{ fontSize: '0.75rem', color: '#93c5fd' }}>
                     @{currentUser.username} · {currentUser.studentId}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--muted-dark)' }}>
+                  <div style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
                     {currentUser.role} · {currentUser.rewardPoints || 0} karma pts
                   </div>
                 </div>
               </div>
-              <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--stroke-on-dark)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--muted-dark)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.16)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span className="mono" style={{ fontSize: '0.7rem', color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   SHA-256: {(currentUser.hashedId || '').slice(0, 22)}...
                 </span>
-                <button className="niice-btn ghost-dark sm" onClick={() => onCopyHash(currentUser.hashedId)}>
+                <button className="niice-btn ghost-dark sm" style={{ color: '#f8fafc', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onCopyHash(currentUser.hashedId)}>
                   <Copy size={12} /> Copy
                 </button>
               </div>
@@ -126,7 +126,8 @@ export default function AccountDrawer({
                     gap: 10,
                     cursor: 'pointer',
                     textAlign: 'left',
-                    background: currentUser?.id === u.id ? 'var(--sage-bg)' : '#fff',
+                    background: currentUser?.id === u.id ? 'var(--sage-bg)' : 'var(--surface)',
+                    color: currentUser?.id === u.id ? 'var(--sage-ink)' : 'var(--dark)',
                     borderColor: currentUser?.id === u.id ? 'var(--sage-ink)' : 'var(--stroke-dark)',
                   }}
                   onClick={() => {
