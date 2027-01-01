@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Outer Swiss editorial viewfinder frame (0px sharp geometry) -->
+  <path d="M8 34V8H34" stroke="#0f172a" stroke-width="6" stroke-linecap="square"/>
+  <path d="M86 8H112V34" stroke="#0f172a" stroke-width="6" stroke-linecap="square"/>
+  <path d="M112 86V112H86" stroke="#0f172a" stroke-width="6" stroke-linecap="square"/>
+  <path d="M34 112H8V86" stroke="#0f172a" stroke-width="6" stroke-linecap="square"/>
+
+  <!-- Geometric L + F interlocking finder emblem -->
+  <!-- Bold L (Lost) -->
+  <path d="M28 28H42V76H72V90H28V28Z" fill="#0f172a"/>
+
+  <!-- Bold F / Finder reticle (Found) -->
+  <path d="M52 28H92V42H66V52H86V65H66V70H52V28Z" fill="#0f172a"/>
+
+  <!-- Pixel-dithered accent block (niice.nl / Swiss pixel motif in brand blue + gold-sand) -->
+  <rect x="78" y="76" width="14" height="14" fill="#2563eb"/>
+  <rect x="92" y="62" width="8" height="8" fill="#0f172a"/>
+  <rect x="70" y="76" width="6" height="6" fill="#0f172a"/>
+</svg>

@@ -1,0 +1,59 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    match /users/{docId} {
+      allow read: if true;
+      allow create: if isNonEmptyString(request.resource.data.name, 120)
+        && isNonEmptyString(request.resource.data.username, 60)
+        && isNonEmptyString(request.resource.data.email, 160);
+      allow update: if true;
+      allow delete: if false;
+    }
+
+    match /items/{docId} {
+      allow read: if true;
+      allow create: if isNonEmptyString(request.resource.data.title, 180)
+        && isNonEmptyString(request.resource.data.description, 2000)
+        && request.resource.data.type in ['lost', 'found']
+        && request.resource.data.status in ['active', 'reunited'];
+      allow update: if request.resource.data.status in ['active', 'reunited'];
+      allow delete: if true;
+    }
+
+    match /itemSecrets/{docId} {
+      allow read, write: if true;
+    }
+
+    match /claims/{docId} {
+      allow read: if true;
+      allow create: if isNonEmptyString(request.resource.data.proofDescription, 2000)
+        && request.resource.data.status == 'pending';
+      allow update: if request.resource.data.status in ['pending', 'approved', 'rejected'];
+      allow delete: if false;
+    }
+
+    match /comments/{docId} {
+      allow read: if true;
+      allow create: if isNonEmptyString(request.resource.data.text, 1500);
+      allow update, delete: if false;
+    }
+
+    match /chats/{docId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    match /supportTickets/{docId} {
+      allow read: if true;
+      allow create: if isNonEmptyString(request.resource.data.topic, 180)
+        && isNonEmptyString(request.resource.data.details, 2000);
+      allow update: if true;
+      allow delete: if false;
+    }
+  }
+}
